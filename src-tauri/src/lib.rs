@@ -66,6 +66,8 @@ pub fn run() {
             commands::influxdb::list_databases,
             commands::influxdb::create_database,
             commands::influxdb::delete_database,
+            commands::influxdb::create_table,
+            commands::influxdb::update_table,
             commands::influxdb::execute_sql,
             commands::influxdb::list_tables,
             commands::influxdb::get_table_columns,

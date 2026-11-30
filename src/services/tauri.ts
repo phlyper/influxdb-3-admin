@@ -4,7 +4,12 @@ import type {
   ConnectionProfile,
   SaveConnectionInput
 } from "../types/connections";
-import type { ColumnInfo, TableInfo } from "../types/explorer";
+import type {
+  ColumnInfo,
+  CreateTableInput,
+  TableInfo,
+  UpdateTableInput
+} from "../types/explorer";
 
 export interface Connection {
   id: string;
@@ -44,6 +49,26 @@ export const influxApi = {
       url: connection.url,
       token: connection.token,
       name
+    }),
+
+  createTable: (
+    connection: Connection,
+    input: CreateTableInput
+  ) =>
+    invoke<string>("create_table", {
+      url: connection.url,
+      token: connection.token,
+      input
+    }),
+
+  updateTable: (
+    connection: Connection,
+    input: UpdateTableInput
+  ) =>
+    invoke<string>("update_table", {
+      url: connection.url,
+      token: connection.token,
+      input
     }),
 
   query: (

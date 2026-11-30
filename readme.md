@@ -38,7 +38,9 @@ cargo --version
 node --version
 npm --version
 ```
+
 Créer le projet :
+
 ```sh
 mkdir influxadmin
 cd influxadmin
@@ -57,25 +59,42 @@ npm install @tailwindcss/vite tailwindcss
 
 npm run tauri init
 ```
+
 Après avoir intégré les fichiers précédents, démarrer le développement :
-```
+
+```sh
 npm run tauri dev
 ```
+
 Compilation des paquets Linux :
-```
+
+```sh
 npm run tauri build
 ```
+
 Les artefacts seront produits dans :
-```
+
+```sh
 src-tauri/target/release/bundle/
 ├── appimage/
 │   └── InfluxAdmin_0.1.0_amd64.AppImage
-└── deb/
-    └── influxadmin_0.1.0_amd64.deb
+├── deb/
+│    └── influxadmin_0.1.0_amd64.deb
+└── influxadmin.exe
+```
+
+lancer l'application :
+
+```batch
+src-tauri\target\release\influxadmin.exe
 ```
 
 tauri.conf.json
-"bundle": {
-  "active": true,
-  "targets": ["all"]
+```json
+{
+    "bundle": {
+      "active": true,
+      "targets": ["all"]
+    }
 }
+```

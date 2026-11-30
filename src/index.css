@@ -763,6 +763,123 @@ button {
   accent-color: #0d9488;
 }
 
+.panel-title-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.small-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid #3a4454;
+  border-radius: 6px;
+  background: #222936;
+  color: #cbd5e1;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.small-button:hover:not(:disabled) {
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+.small-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.create-table-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #303746;
+  border-radius: 8px;
+  background: #1b2230;
+}
+
+.create-table-form h3 {
+  margin: 0;
+  color: #5eead4;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.create-table-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #aab3c2;
+  font-size: 11px;
+}
+
+.create-table-form input,
+.create-table-form select {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid #343d4d;
+  border-radius: 6px;
+  background: #222936;
+  color: #e5e7eb;
+  font-size: 12px;
+  outline: none;
+}
+
+.create-table-form input:focus,
+.create-table-form select:focus {
+  border-color: #2dd4bf;
+}
+
+.table-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.table-fields-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #aab3c2;
+  font-size: 11px;
+}
+
+.table-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 32px;
+  gap: 5px;
+}
+
+.table-field-row .icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+.create-table-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #fca5a5;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.create-table-form .form-actions {
+  margin-top: 0;
+}
+
+.create-table-form .connect-button,
+.create-table-form .secondary-button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
 .database-create {
   display: flex;
   gap: 6px;
@@ -911,6 +1028,171 @@ button {
 
 .dashboard-card-button:hover {
   border-color: #2dd4bf;
+}
+
+.modal-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(6, 9, 14, 0.78);
+}
+
+.modal-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(88vh, 820px);
+  border: 1px solid #303746;
+  border-radius: 12px;
+  background: #171c26;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #303746;
+}
+
+.modal-header h2 {
+  margin: 0;
+  color: #e5e7eb;
+  font-size: 16px;
+}
+
+.modal-header p {
+  margin: 5px 0 0;
+  color: #929baa;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.modal-header .icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  overflow: auto;
+}
+
+.modal-body h3 {
+  margin: 0;
+  color: #e5e7eb;
+  font-size: 13px;
+}
+
+.structure-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid #5a4a2f;
+  border-radius: 8px;
+  background: #2a2418;
+  color: #fcd34d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.structure-warning svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.structure-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.structure-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 26px 26px;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: #1b2230;
+}
+
+.structure-column-name {
+  overflow: hidden;
+  color: #cbd5e1;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.structure-column-type {
+  overflow: hidden;
+  color: #5eead4;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.structure-column .icon-button {
+  width: 26px;
+  height: 26px;
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.table-structure-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #303746;
+}
+
+.table-structure-modal form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #aab3c2;
+  font-size: 11px;
+}
+
+.table-structure-modal form input,
+.table-structure-modal form select {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid #343d4d;
+  border-radius: 6px;
+  background: #222936;
+  color: #e5e7eb;
+  font-size: 12px;
+  outline: none;
+}
+
+.table-structure-modal form input:focus,
+.table-structure-modal form select:focus {
+  border-color: #2dd4bf;
+}
+
+.table-structure-modal .form-actions {
+  margin-top: 0;
+}
+
+.table-structure-modal .connect-button,
+.table-structure-modal .secondary-button {
+  padding: 8px 12px;
+  font-size: 12px;
 }
 
 @media (max-width: 1100px) {

@@ -1,7 +1,9 @@
 use reqwest::{Client, Method};
 use serde_json::Value;
 
-use crate::models::explorer::{ColumnInfo, TableInfo};
+use crate::models::explorer::{
+    ColumnInfo, CreateTableInput, TableInfo, UpdateTableInput,
+};
 
 #[derive(Clone)]
 pub struct InfluxClient {
@@ -126,6 +128,49 @@ impl InfluxClient {
             Method::DELETE,
             &path,
             None
+        ).await
+    }
+
+    /// Creates a table schema through the v3 configure API.
+    pub async fn create_table(
+        &self,
+        input: CreateTableInput
+    ) -> Result<String, String> {
+        let mut body = serde_json::json!({
+            "db": input.database,
+            "table": input.table,
+            "tags": input.tags,
+            "fields": input.fields,
+        });
+
+        if let Some(period) = input.retention_period {
+            body["retention_period"] = Value::String(period);
+        }
+
+        self.request(
+            Method::POST,
+            "/api/v3/configure/table",
+            Some(body)
+        ).await
+    }
+
+    /// Adds tag/field columns to an existing table. Additive only:
+    /// InfluxDB 3 Core has no API to rename, change the type, or drop columns.
+    pub async fn update_table(
+        &self,
+        input: UpdateTableInput
+    ) -> Result<String, String> {
+        let body = serde_json::json!({
+            "db": input.database,
+            "table": input.table,
+            "tags": input.tags,
+            "fields": input.fields,
+        });
+
+        self.request(
+            Method::PATCH,
+            "/api/v3/configure/table",
+            Some(body)
         ).await
     }
 
