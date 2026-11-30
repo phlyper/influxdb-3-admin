@@ -4,6 +4,7 @@ use crate::{
         ColumnInfo, CreateTableInput, TableFieldInput, TableInfo,
         UpdateTableInput,
     },
+    models::monitoring::ServerInfo,
 };
 
 // InfluxDB 3 Core only accepts these field types for table schemas.
@@ -49,6 +50,18 @@ fn normalize_tags(tags: Vec<String>) -> Vec<String> {
 pub async fn test_connection(url: String, token: String) -> Result<String, String> {
     let client = InfluxClient::new(url, token);
     client.test_connection().await
+}
+
+#[tauri::command]
+pub async fn server_info(url: String, token: String) -> Result<ServerInfo, String> {
+    let client = InfluxClient::new(url, token);
+    client.server_info().await
+}
+
+#[tauri::command]
+pub async fn server_metrics(url: String, token: String) -> Result<String, String> {
+    let client = InfluxClient::new(url, token);
+    client.metrics().await
 }
 
 #[tauri::command]

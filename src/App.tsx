@@ -19,6 +19,7 @@ import {
 
 import ConnectionManager from "./components/connections/ConnectionManager";
 import DatabaseExplorer from "./components/database/DatabaseExplorer";
+import MonitoringDashboard from "./components/monitoring/MonitoringDashboard";
 import { connectionApi, influxApi } from "./services/tauri";
 import { sshApi } from "./services/ssh";
 import type {
@@ -32,7 +33,7 @@ interface Session {
   url: string;
 }
 
-type MainView = "dashboard" | "explorer";
+type MainView = "dashboard" | "explorer" | "monitoring";
 
 function profileSettingsChanged(
   session: Session,
@@ -453,7 +454,11 @@ export default function App() {
             Database Explorer
           </button>
 
-          <button disabled title="Coming soon">
+          <button
+            onClick={() => setView("monitoring")}
+            disabled={!activeSession}
+            className={view === "monitoring" ? "active" : ""}
+          >
             <Activity size={17} />
             Monitoring
           </button>
@@ -514,6 +519,14 @@ export default function App() {
                 >
                   <Table2 size={15} />
                   Explorer
+                </button>
+
+                <button
+                  className={view === "monitoring" ? "active" : ""}
+                  onClick={() => setView("monitoring")}
+                >
+                  <Activity size={15} />
+                  Monitoring
                 </button>
 
               </div>
@@ -625,11 +638,14 @@ export default function App() {
                 <p>Coming soon</p>
               </div>
 
-              <div className="dashboard-card">
+              <button
+                className="dashboard-card dashboard-card-button"
+                onClick={() => setView("monitoring")}
+              >
                 <Activity size={25} />
                 <h3>Monitoring</h3>
-                <p>Coming soon</p>
-              </div>
+                <p>Server health, query activity and metrics</p>
+              </button>
 
               <div className="dashboard-card">
                 <ShieldCheck size={25} />
@@ -650,6 +666,24 @@ export default function App() {
           view === "explorer" && (
 
           <DatabaseExplorer
+            key={`${activeSession.profile.id}-${activeSession.url}`}
+            connection={{
+              id: activeSession.profile.id,
+              name: activeSession.profile.name,
+              url: activeSession.url,
+              token: activeSession.token
+            }}
+          />
+
+        )}
+
+        {/* MONITORING */}
+
+        {!showConnectionManager &&
+          activeSession &&
+          view === "monitoring" && (
+
+          <MonitoringDashboard
             key={`${activeSession.profile.id}-${activeSession.url}`}
             connection={{
               id: activeSession.profile.id,

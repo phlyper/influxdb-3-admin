@@ -63,6 +63,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // InfluxDB
             commands::influxdb::test_connection,
+            commands::influxdb::server_info,
+            commands::influxdb::server_metrics,
             commands::influxdb::list_databases,
             commands::influxdb::create_database,
             commands::influxdb::delete_database,

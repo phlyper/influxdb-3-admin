@@ -4,6 +4,7 @@ use serde_json::Value;
 use crate::models::explorer::{
     ColumnInfo, CreateTableInput, TableInfo, UpdateTableInput,
 };
+use crate::models::monitoring::ServerInfo;
 
 #[derive(Clone)]
 pub struct InfluxClient {
@@ -60,6 +61,19 @@ impl InfluxClient {
             "/health",
             None
         ).await
+    }
+
+    /// Product/version details from `GET /ping`.
+    pub async fn server_info(&self) -> Result<ServerInfo, String> {
+        let raw = self.request(Method::GET, "/ping", None).await?;
+
+        serde_json::from_str(&raw)
+            .map_err(|e| format!("Invalid ping response: {e}"))
+    }
+
+    /// Prometheus/OpenMetrics text from `GET /metrics`.
+    pub async fn metrics(&self) -> Result<String, String> {
+        self.request(Method::GET, "/metrics", None).await
     }
 
     /// Checks both server reachability and token authentication.
