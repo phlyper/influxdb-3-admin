@@ -1,7 +1,10 @@
 use reqwest::{Client, Method};
 use serde_json::Value;
 
-use crate::models::explorer::{ColumnInfo, TableInfo};
+use crate::models::explorer::{
+    ColumnInfo, CreateTableInput, TableInfo, UpdateTableInput,
+};
+use crate::models::monitoring::ServerInfo;
 
 #[derive(Clone)]
 pub struct InfluxClient {
@@ -58,6 +61,19 @@ impl InfluxClient {
             "/health",
             None
         ).await
+    }
+
+    /// Product/version details from `GET /ping`.
+    pub async fn server_info(&self) -> Result<ServerInfo, String> {
+        let raw = self.request(Method::GET, "/ping", None).await?;
+
+        serde_json::from_str(&raw)
+            .map_err(|e| format!("Invalid ping response: {e}"))
+    }
+
+    /// Prometheus/OpenMetrics text from `GET /metrics`.
+    pub async fn metrics(&self) -> Result<String, String> {
+        self.request(Method::GET, "/metrics", None).await
     }
 
     /// Checks both server reachability and token authentication.
@@ -126,6 +142,49 @@ impl InfluxClient {
             Method::DELETE,
             &path,
             None
+        ).await
+    }
+
+    /// Creates a table schema through the v3 configure API.
+    pub async fn create_table(
+        &self,
+        input: CreateTableInput
+    ) -> Result<String, String> {
+        let mut body = serde_json::json!({
+            "db": input.database,
+            "table": input.table,
+            "tags": input.tags,
+            "fields": input.fields,
+        });
+
+        if let Some(period) = input.retention_period {
+            body["retention_period"] = Value::String(period);
+        }
+
+        self.request(
+            Method::POST,
+            "/api/v3/configure/table",
+            Some(body)
+        ).await
+    }
+
+    /// Adds tag/field columns to an existing table. Additive only:
+    /// InfluxDB 3 Core has no API to rename, change the type, or drop columns.
+    pub async fn update_table(
+        &self,
+        input: UpdateTableInput
+    ) -> Result<String, String> {
+        let body = serde_json::json!({
+            "db": input.database,
+            "table": input.table,
+            "tags": input.tags,
+            "fields": input.fields,
+        });
+
+        self.request(
+            Method::PATCH,
+            "/api/v3/configure/table",
+            Some(body)
         ).await
     }
 

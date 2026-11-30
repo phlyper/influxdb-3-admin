@@ -4,7 +4,13 @@ import type {
   ConnectionProfile,
   SaveConnectionInput
 } from "../types/connections";
-import type { ColumnInfo, TableInfo } from "../types/explorer";
+import type {
+  ColumnInfo,
+  CreateTableInput,
+  TableInfo,
+  UpdateTableInput
+} from "../types/explorer";
+import type { ServerInfo } from "../types/monitoring";
 
 export interface Connection {
   id: string;
@@ -16,6 +22,18 @@ export interface Connection {
 export const influxApi = {
   test: (connection: Connection) =>
     invoke<string>("test_connection", {
+      url: connection.url,
+      token: connection.token
+    }),
+
+  serverInfo: (connection: Connection) =>
+    invoke<ServerInfo>("server_info", {
+      url: connection.url,
+      token: connection.token
+    }),
+
+  metrics: (connection: Connection) =>
+    invoke<string>("server_metrics", {
       url: connection.url,
       token: connection.token
     }),
@@ -44,6 +62,26 @@ export const influxApi = {
       url: connection.url,
       token: connection.token,
       name
+    }),
+
+  createTable: (
+    connection: Connection,
+    input: CreateTableInput
+  ) =>
+    invoke<string>("create_table", {
+      url: connection.url,
+      token: connection.token,
+      input
+    }),
+
+  updateTable: (
+    connection: Connection,
+    input: UpdateTableInput
+  ) =>
+    invoke<string>("update_table", {
+      url: connection.url,
+      token: connection.token,
+      input
     }),
 
   query: (

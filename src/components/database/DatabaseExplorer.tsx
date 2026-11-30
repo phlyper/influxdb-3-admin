@@ -3,15 +3,23 @@ import {
   AlertCircle,
   Database,
   Loader2,
+  Pencil,
   Plus,
   RefreshCw,
   Trash2
 } from "lucide-react";
 
 import { influxApi, Connection } from "../../services/tauri";
-import type { ColumnInfo, TableInfo } from "../../types/explorer";
+import type {
+  ColumnInfo,
+  CreateTableInput,
+  TableInfo,
+  UpdateTableInput
+} from "../../types/explorer";
+import CreateTableForm from "./CreateTableForm";
 import TableList from "./TableList";
 import SchemaViewer from "./SchemaViewer";
+import TableStructureModal from "./TableStructureModal";
 
 interface Props {
   connection: Connection;
@@ -27,6 +35,8 @@ export default function DatabaseExplorer({ connection }: Props) {
 
   const [newDatabase, setNewDatabase] = useState("");
   const [showSystemTables, setShowSystemTables] = useState(false);
+  const [showCreateTable, setShowCreateTable] = useState(false);
+  const [showStructureModal, setShowStructureModal] = useState(false);
 
   const [loadingDatabases, setLoadingDatabases] = useState(false);
   const [loadingTables, setLoadingTables] = useState(false);
@@ -65,7 +75,7 @@ export default function DatabaseExplorer({ connection }: Props) {
     }
   }
 
-  async function loadTables(database: string) {
+  async function loadTables(database: string, preferredTable?: string) {
     setLoadingTables(true);
     setError("");
 
@@ -75,6 +85,15 @@ export default function DatabaseExplorer({ connection }: Props) {
       setTables(result);
 
       setSelectedTable(previous => {
+        if (
+          preferredTable &&
+          result.some(table => table.name === preferredTable)
+        ) {
+          return (
+            result.find(table => table.name === preferredTable) ?? null
+          );
+        }
+
         if (
           previous &&
           result.some(
@@ -110,6 +129,11 @@ export default function DatabaseExplorer({ connection }: Props) {
 
     void loadTables(selectedDatabase);
   }, [selectedDatabase, connection.id, connection.url]);
+
+  useEffect(() => {
+    setShowCreateTable(false);
+    setShowStructureModal(false);
+  }, [selectedDatabase]);
 
   useEffect(() => {
     if (!selectedDatabase || !selectedTable) {
@@ -214,6 +238,40 @@ export default function DatabaseExplorer({ connection }: Props) {
       await loadDatabases();
     } catch (e) {
       setError(String(e));
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function createTable(input: CreateTableInput) {
+    if (!selectedDatabase) {
+      throw new Error("Select a database first");
+    }
+
+    setBusyAction(true);
+
+    try {
+      await influxApi.createTable(connection, input);
+      setShowCreateTable(false);
+      await loadTables(selectedDatabase, input.table);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function updateTable(input: UpdateTableInput) {
+    if (!selectedDatabase || !selectedTable) {
+      throw new Error("Select a table first");
+    }
+
+    const tableName = selectedTable.name;
+
+    setBusyAction(true);
+
+    try {
+      await influxApi.updateTable(connection, input);
+      setShowStructureModal(false);
+      await loadTables(selectedDatabase, tableName);
     } finally {
       setBusyAction(false);
     }
@@ -329,17 +387,42 @@ export default function DatabaseExplorer({ connection }: Props) {
           <div className="panel-title">
             <span>Tables</span>
 
-            <label className="panel-toggle">
-              <input
-                type="checkbox"
-                checked={showSystemTables}
-                onChange={event =>
-                  setShowSystemTables(event.target.checked)
+            <div className="panel-title-actions">
+              <label className="panel-toggle">
+                <input
+                  type="checkbox"
+                  checked={showSystemTables}
+                  onChange={event =>
+                    setShowSystemTables(event.target.checked)
+                  }
+                />
+                System
+              </label>
+
+              <button
+                className="small-button"
+                onClick={() => setShowCreateTable(true)}
+                disabled={!selectedDatabase || busyAction}
+                title={
+                  selectedDatabase
+                    ? `Create a table in ${selectedDatabase}`
+                    : "Select a database first"
                 }
-              />
-              System
-            </label>
+              >
+                <Plus size={13} />
+                New Table
+              </button>
+            </div>
           </div>
+
+          {showCreateTable && selectedDatabase && (
+            <CreateTableForm
+              database={selectedDatabase}
+              busy={busyAction}
+              onCancel={() => setShowCreateTable(false)}
+              onCreate={createTable}
+            />
+          )}
 
           <TableList
             tables={visibleTables}
@@ -357,6 +440,20 @@ export default function DatabaseExplorer({ connection }: Props) {
         <div className="explorer-panel schema-panel">
           <div className="panel-title">
             <span>Schema</span>
+
+            <button
+              className="small-button"
+              onClick={() => setShowStructureModal(true)}
+              disabled={!selectedTable || busyAction}
+              title={
+                selectedTable
+                  ? `Edit structure of ${selectedTable.name}`
+                  : "Select a table first"
+              }
+            >
+              <Pencil size={13} />
+              Edit structure
+            </button>
           </div>
 
           <SchemaViewer
@@ -366,6 +463,18 @@ export default function DatabaseExplorer({ connection }: Props) {
           />
         </div>
       </div>
+
+      {showStructureModal && selectedDatabase && selectedTable && (
+        <TableStructureModal
+          database={selectedDatabase}
+          table={selectedTable}
+          columns={columns}
+          loadingColumns={loadingColumns}
+          busy={busyAction}
+          onClose={() => setShowStructureModal(false)}
+          onUpdate={updateTable}
+        />
+      )}
     </section>
   );
 }

@@ -763,6 +763,123 @@ button {
   accent-color: #0d9488;
 }
 
+.panel-title-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.small-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid #3a4454;
+  border-radius: 6px;
+  background: #222936;
+  color: #cbd5e1;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.small-button:hover:not(:disabled) {
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+.small-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.create-table-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #303746;
+  border-radius: 8px;
+  background: #1b2230;
+}
+
+.create-table-form h3 {
+  margin: 0;
+  color: #5eead4;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.create-table-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #aab3c2;
+  font-size: 11px;
+}
+
+.create-table-form input,
+.create-table-form select {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid #343d4d;
+  border-radius: 6px;
+  background: #222936;
+  color: #e5e7eb;
+  font-size: 12px;
+  outline: none;
+}
+
+.create-table-form input:focus,
+.create-table-form select:focus {
+  border-color: #2dd4bf;
+}
+
+.table-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.table-fields-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #aab3c2;
+  font-size: 11px;
+}
+
+.table-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 32px;
+  gap: 5px;
+}
+
+.table-field-row .icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+.create-table-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #fca5a5;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.create-table-form .form-actions {
+  margin-top: 0;
+}
+
+.create-table-form .connect-button,
+.create-table-form .secondary-button {
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
 .database-create {
   display: flex;
   gap: 6px;
@@ -911,6 +1028,372 @@ button {
 
 .dashboard-card-button:hover {
   border-color: #2dd4bf;
+}
+
+.monitoring {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 30px;
+}
+
+.monitor-controls {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.monitor-controls select {
+  padding: 9px 10px;
+  border: 1px solid #3a4454;
+  border-radius: 7px;
+  background: #222936;
+  color: #cbd5e1;
+  font-size: 12px;
+  outline: none;
+}
+
+.monitor-controls select:focus {
+  border-color: #2dd4bf;
+}
+
+.monitor-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.monitor-cards.secondary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.monitor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #303746;
+  border-radius: 10px;
+  background: #171c26;
+}
+
+.monitor-icon {
+  display: inline-flex;
+  color: #2dd4bf;
+}
+
+.monitor-icon.warn {
+  color: #fca5a5;
+}
+
+.monitor-label {
+  color: #929baa;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.monitor-value {
+  overflow: hidden;
+  color: #e5e7eb;
+  font-size: 21px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitor-hint {
+  color: #64748b;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.monitor-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.monitor-panels .explorer-panel {
+  min-width: 0;
+}
+
+.monitor-table-wrap {
+  max-height: 340px;
+  overflow: auto;
+}
+
+.monitor-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.monitor-table th {
+  position: sticky;
+  top: 0;
+  padding: 7px 8px;
+  border-bottom: 1px solid #303746;
+  background: #171c26;
+  color: #8590a2;
+  font-size: 10px;
+  letter-spacing: 0.4px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.monitor-table td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #222936;
+  color: #cbd5e1;
+  vertical-align: top;
+}
+
+.monitor-table tr:last-child td {
+  border-bottom: none;
+}
+
+.monitor-query-text {
+  max-width: 260px;
+}
+
+.monitor-query-text span {
+  display: block;
+  overflow: hidden;
+  color: #5eead4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monitor-phase {
+  padding: 2px 6px;
+  border-radius: 9px;
+  font-size: 10px;
+}
+
+.monitor-phase.ok {
+  background: #133026;
+  color: #86efac;
+}
+
+.monitor-phase.failed {
+  background: #3a252a;
+  color: #fca5a5;
+}
+
+.monitor-metrics input {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid #343d4d;
+  border-radius: 6px;
+  background: #222936;
+  color: #e5e7eb;
+  font-size: 12px;
+  outline: none;
+}
+
+.monitor-metrics input:focus {
+  border-color: #2dd4bf;
+}
+
+.monitor-metrics pre {
+  max-height: 340px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 6px;
+  background: #11151d;
+  color: #aab3c2;
+  font-size: 10px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.monitor-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #8590a2;
+  font-size: 11px;
+}
+
+@media (max-width: 1200px) {
+  .monitor-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .monitor-panels {
+    grid-template-columns: 1fr;
+  }
+}
+
+.modal-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(6, 9, 14, 0.78);
+}
+
+.modal-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(88vh, 820px);
+  border: 1px solid #303746;
+  border-radius: 12px;
+  background: #171c26;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #303746;
+}
+
+.modal-header h2 {
+  margin: 0;
+  color: #e5e7eb;
+  font-size: 16px;
+}
+
+.modal-header p {
+  margin: 5px 0 0;
+  color: #929baa;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.modal-header .icon-button {
+  width: 32px;
+  height: 32px;
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  overflow: auto;
+}
+
+.modal-body h3 {
+  margin: 0;
+  color: #e5e7eb;
+  font-size: 13px;
+}
+
+.structure-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid #5a4a2f;
+  border-radius: 8px;
+  background: #2a2418;
+  color: #fcd34d;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.structure-warning svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.structure-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.structure-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 26px 26px;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  background: #1b2230;
+}
+
+.structure-column-name {
+  overflow: hidden;
+  color: #cbd5e1;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.structure-column-type {
+  overflow: hidden;
+  color: #5eead4;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.structure-column .icon-button {
+  width: 26px;
+  height: 26px;
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.table-structure-modal form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #303746;
+}
+
+.table-structure-modal form label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #aab3c2;
+  font-size: 11px;
+}
+
+.table-structure-modal form input,
+.table-structure-modal form select {
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid #343d4d;
+  border-radius: 6px;
+  background: #222936;
+  color: #e5e7eb;
+  font-size: 12px;
+  outline: none;
+}
+
+.table-structure-modal form input:focus,
+.table-structure-modal form select:focus {
+  border-color: #2dd4bf;
+}
+
+.table-structure-modal .form-actions {
+  margin-top: 0;
+}
+
+.table-structure-modal .connect-button,
+.table-structure-modal .secondary-button {
+  padding: 8px 12px;
+  font-size: 12px;
 }
 
 @media (max-width: 1100px) {
