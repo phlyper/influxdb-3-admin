@@ -1221,6 +1221,67 @@ button {
   font-size: 11px;
 }
 
+.settings-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 30px;
+}
+
+.settings-header h2 {
+  margin: 0;
+  color: #e5e7eb;
+  font-size: 24px;
+}
+
+.settings-header p {
+  margin: 6px 0 0;
+  color: #929baa;
+  font-size: 13px;
+}
+
+.settings-card {
+  max-width: 720px;
+  border: 1px solid #303746;
+  border-radius: 10px;
+  background: #171c26;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px;
+}
+
+.settings-row h3 {
+  margin: 0;
+  color: #e5e7eb;
+  font-size: 14px;
+}
+
+.settings-row p {
+  margin: 5px 0 0;
+  color: #929baa;
+  font-size: 12px;
+}
+
+.settings-row select {
+  min-width: 180px;
+  padding: 10px 12px;
+  border: 1px solid #3a4454;
+  border-radius: 7px;
+  background: #222936;
+  color: #e5e7eb;
+  font-size: 13px;
+  outline: none;
+}
+
+.settings-row select:focus {
+  border-color: #2dd4bf;
+}
+
 .sql-workbench {
   display: flex;
   flex-direction: column;

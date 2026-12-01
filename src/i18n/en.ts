@@ -1,0 +1,68 @@
+const en = {
+  "app.name": "InfluxAdmin",
+  "sidebar.connections": "CONNECTIONS",
+  "sidebar.newConnection": "New connection",
+  "sidebar.loadingConnections": "Loading connections...",
+  "sidebar.noConnections": "No saved connections",
+  "sidebar.noToken": "no stored token",
+  "sidebar.edit": "Edit",
+  "sidebar.delete": "Delete",
+  "sidebar.explorer": "Database Explorer",
+  "sidebar.monitoring": "Monitoring",
+  "sidebar.sql": "SQL Workbench",
+  "sidebar.settings": "Settings",
+
+  "header.dashboard": "Dashboard",
+  "header.adminSubtitle": "InfluxDB 3 Core Administration",
+  "header.connected": "Connected",
+  "header.disconnect": "Disconnect",
+  "header.tab.dashboard": "Dashboard",
+  "header.tab.explorer": "Explorer",
+  "header.tab.monitoring": "Monitoring",
+  "header.tab.sql": "SQL",
+
+  "common.dismiss": "Dismiss",
+  "common.refresh": "Refresh",
+  "common.cancel": "Cancel",
+  "common.loading": "Loading...",
+  "common.comingSoon": "Coming soon",
+
+  "connection.nameLabel": "Connection name",
+  "connection.namePlaceholder": "My InfluxDB Server",
+
+  "dashboard.welcome": "Welcome to InfluxAdmin",
+  "dashboard.connectedTo": "Connected to {url}",
+  "dashboard.ssh": "SSH Tunnel",
+  "dashboard.direct": "Direct Connection",
+  "dashboard.databases": "Databases",
+  "dashboard.databasesDesc": "Explore databases, tables and schemas",
+  "dashboard.sql": "SQL Workbench",
+  "dashboard.sqlDesc": "Run SQL queries with autocomplete and results grid",
+  "dashboard.monitoring": "Monitoring",
+  "dashboard.monitoringDesc": "Server health, query activity and metrics",
+  "dashboard.security": "Security",
+
+  "empty.noActive": "No active connection",
+  "empty.newConnection": "New Connection",
+
+  "settings.title": "Settings",
+  "settings.description": "Configure application preferences.",
+  "settings.language": "Language",
+  "settings.languageDesc": "Choose the interface language.",
+  "settings.english": "English",
+  "settings.french": "Français",
+
+  "workbench.title": "SQL Workbench",
+  "workbench.run": "Run",
+  "workbench.query": "Query",
+  "workbench.results": "Results",
+  "workbench.noDb": "No database",
+  "workbench.noTable": "No table",
+  "workbench.selectDb": "Select a database first",
+  "workbench.emptyQuery": "SQL query is empty",
+  "workbench.autocompleteHint": "Autocomplete: SQL keywords, table names, and table columns from the selected database. Use Tab/Enter to accept, Ctrl+Enter to run.",
+  "workbench.runPrompt": "Run a query to see results.",
+  "workbench.success": "Query executed successfully."
+} as const;
+
+export default en;

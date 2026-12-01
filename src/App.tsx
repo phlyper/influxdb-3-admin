@@ -21,8 +21,10 @@ import ConnectionManager from "./components/connections/ConnectionManager";
 import DatabaseExplorer from "./components/database/DatabaseExplorer";
 import MonitoringDashboard from "./components/monitoring/MonitoringDashboard";
 import SqlWorkbench from "./components/query/SqlWorkbench";
+import SettingsView from "./components/settings/SettingsView";
 import { connectionApi, influxApi } from "./services/tauri";
 import { sshApi } from "./services/ssh";
+import { useI18n } from "./i18n";
 import type {
   ConnectionProfile,
   ProfileSaveMeta
@@ -34,7 +36,7 @@ interface Session {
   url: string;
 }
 
-type MainView = "dashboard" | "explorer" | "monitoring" | "sql";
+type MainView = "dashboard" | "explorer" | "monitoring" | "sql" | "settings";
 
 function profileSettingsChanged(
   session: Session,
@@ -49,6 +51,7 @@ function profileSettingsChanged(
 }
 
 export default function App() {
+  const { t } = useI18n();
 
   const [profiles, setProfiles] = useState<ConnectionProfile[]>([]);
   const [sessions, setSessions] = useState<Record<string, Session>>({});
@@ -360,11 +363,11 @@ export default function App() {
         <div className="sidebar-section">
 
           <div className="sidebar-section-title">
-            CONNECTIONS
+            {t("sidebar.connections")}
 
             <button
               onClick={newConnection}
-              title="New connection"
+              title={t("sidebar.newConnection")}
             >
               <Plus size={17} />
             </button>
@@ -373,7 +376,7 @@ export default function App() {
           {loadingProfiles && (
             <p className="empty-connections">
               <Loader2 size={13} className="spin" />
-              Loading connections...
+              {t("sidebar.loadingConnections")}
             </p>
           )}
 
@@ -392,7 +395,7 @@ export default function App() {
                   title={
                     profile.has_token
                       ? profile.url
-                      : `${profile.url} (no stored token)`
+                      : `${profile.url} (${t("sidebar.noToken")})`
                   }
                 >
                   {profile.connection_type === "ssh" ? (
@@ -419,7 +422,7 @@ export default function App() {
                     editingId === profile.id ? "active" : ""
                   }`}
                   onClick={() => editProfile(profile)}
-                  title={`Edit ${profile.name}`}
+                  title={`${t("sidebar.edit")} ${profile.name}`}
                 >
                   <Pencil size={14} />
                 </button>
@@ -427,7 +430,7 @@ export default function App() {
                 <button
                   className="connection-delete"
                   onClick={() => void deleteProfile(profile)}
-                  title={`Delete ${profile.name}`}
+                  title={`${t("sidebar.delete")} ${profile.name}`}
                 >
                   <Trash2 size={14} />
                 </button>
@@ -438,7 +441,7 @@ export default function App() {
 
           {!loadingProfiles && profiles.length === 0 && (
             <p className="empty-connections">
-              No saved connections
+              {t("sidebar.noConnections")}
             </p>
           )}
 
@@ -452,7 +455,7 @@ export default function App() {
             className={view === "explorer" ? "active" : ""}
           >
             <Database size={17} />
-            Database Explorer
+            {t("sidebar.explorer")}
           </button>
 
           <button
@@ -461,7 +464,7 @@ export default function App() {
             className={view === "monitoring" ? "active" : ""}
           >
             <Activity size={17} />
-            Monitoring
+            {t("sidebar.monitoring")}
           </button>
 
           <button
@@ -470,12 +473,15 @@ export default function App() {
             className={view === "sql" ? "active" : ""}
           >
             <Terminal size={17} />
-            SQL Workbench
+            {t("sidebar.sql")}
           </button>
 
-          <button disabled title="Coming soon">
+          <button
+            onClick={() => setView("settings")}
+            className={view === "settings" ? "active" : ""}
+          >
             <Settings size={17} />
-            Settings
+            {t("sidebar.settings")}
           </button>
 
         </div>
@@ -492,15 +498,19 @@ export default function App() {
 
           <div>
             <h1>
-              {activeSession
-                ? activeSession.profile.name
-                : "Dashboard"}
+              {view === "settings"
+                ? t("settings.title")
+                : activeSession
+                  ? activeSession.profile.name
+                  : t("header.dashboard")}
             </h1>
 
             <p>
-              {activeSession
-                ? activeSession.url
-                : "InfluxDB 3 Core Administration"}
+              {view === "settings"
+                ? t("settings.description")
+                : activeSession
+                  ? activeSession.url
+                  : t("header.adminSubtitle")}
             </p>
           </div>
 
@@ -515,7 +525,7 @@ export default function App() {
                   onClick={() => setView("dashboard")}
                 >
                   <LayoutDashboard size={15} />
-                  Dashboard
+                  {t("header.tab.dashboard")}
                 </button>
 
                 <button
@@ -523,7 +533,7 @@ export default function App() {
                   onClick={() => setView("explorer")}
                 >
                   <Table2 size={15} />
-                  Explorer
+                  {t("header.tab.explorer")}
                 </button>
 
                 <button
@@ -531,7 +541,7 @@ export default function App() {
                   onClick={() => setView("monitoring")}
                 >
                   <Activity size={15} />
-                  Monitoring
+                  {t("header.tab.monitoring")}
                 </button>
 
                 <button
@@ -539,14 +549,14 @@ export default function App() {
                   onClick={() => setView("sql")}
                 >
                   <Terminal size={15} />
-                  SQL
+                  {t("header.tab.sql")}
                 </button>
 
               </div>
 
               <span className="connection-status">
                 <span className="status-dot" />
-                Connected
+                {t("header.connected")}
               </span>
 
               <button
@@ -559,7 +569,7 @@ export default function App() {
                 ) : (
                   <Power size={16} />
                 )}
-                Disconnect
+                {t("header.disconnect")}
               </button>
 
             </div>
@@ -572,7 +582,7 @@ export default function App() {
           <div className="app-error">
             <AlertCircle size={17} />
             <span>{appError}</span>
-            <button onClick={() => setAppError("")}>Dismiss</button>
+            <button onClick={() => setAppError("")}>{t("common.dismiss")}</button>
           </div>
         )}
 
@@ -583,14 +593,14 @@ export default function App() {
           <section className="content-area">
 
             <div className="connection-name-input">
-              <label>Connection name</label>
+              <label>{t("connection.nameLabel")}</label>
 
               <input
                 value={connectionName}
                 onChange={event =>
                   setConnectionName(event.target.value)
                 }
-                placeholder="My InfluxDB Server"
+                placeholder={t("connection.namePlaceholder")}
               />
             </div>
 
@@ -619,17 +629,17 @@ export default function App() {
               <Database size={35} />
 
               <h2>
-                Welcome to InfluxAdmin
+                {t("dashboard.welcome")}
               </h2>
 
               <p>
-                Connected to {activeSession.url}
+                {t("dashboard.connectedTo").replace("{url}", activeSession.url)}
               </p>
 
               <span className="connection-mode">
                 {activeSession.profile.connection_type === "ssh"
-                  ? "SSH Tunnel"
-                  : "Direct Connection"}
+                  ? t("dashboard.ssh")
+                  : t("dashboard.direct")}
               </span>
 
             </div>
@@ -641,8 +651,8 @@ export default function App() {
                 onClick={() => setView("explorer")}
               >
                 <Database size={25} />
-                <h3>Databases</h3>
-                <p>Explore databases, tables and schemas</p>
+                <h3>{t("dashboard.databases")}</h3>
+                <p>{t("dashboard.databasesDesc")}</p>
               </button>
 
               <button
@@ -650,8 +660,8 @@ export default function App() {
                 onClick={() => setView("sql")}
               >
                 <Terminal size={25} />
-                <h3>SQL Workbench</h3>
-                <p>Run SQL queries with autocomplete and results grid</p>
+                <h3>{t("dashboard.sql")}</h3>
+                <p>{t("dashboard.sqlDesc")}</p>
               </button>
 
               <button
@@ -659,14 +669,14 @@ export default function App() {
                 onClick={() => setView("monitoring")}
               >
                 <Activity size={25} />
-                <h3>Monitoring</h3>
-                <p>Server health, query activity and metrics</p>
+                <h3>{t("dashboard.monitoring")}</h3>
+                <p>{t("dashboard.monitoringDesc")}</p>
               </button>
 
               <div className="dashboard-card">
                 <ShieldCheck size={25} />
-                <h3>Security</h3>
-                <p>Coming soon</p>
+                <h3>{t("dashboard.security")}</h3>
+                <p>{t("common.comingSoon")}</p>
               </div>
 
             </div>
@@ -729,19 +739,23 @@ export default function App() {
 
         )}
 
+        {/* SETTINGS */}
+
+        {view === "settings" && <SettingsView />}
+
         {/* EMPTY STATE */}
 
-        {!showConnectionManager && !activeSession && (
+        {!showConnectionManager && !activeSession && view !== "settings" && (
 
           <section className="empty-state">
 
             <Database size={45} />
 
-            <h2>No active connection</h2>
+            <h2>{t("empty.noActive")}</h2>
 
             <button onClick={newConnection}>
               <Plus size={17} />
-              New Connection
+              {t("empty.newConnection")}
             </button>
 
           </section>

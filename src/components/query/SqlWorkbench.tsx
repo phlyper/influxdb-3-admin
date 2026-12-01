@@ -11,6 +11,7 @@ import {
 import { influxApi } from "../../services/tauri";
 import type { Connection } from "../../services/tauri";
 import { useSqlWorkbenchStore } from "../../stores/sqlWorkbench";
+import { useI18n } from "../../i18n";
 
 interface Props {
   connection: Connection;
@@ -128,13 +129,18 @@ function cellText(value: unknown): string {
 const DEFAULT_SQL = "SELECT *\nFROM information_schema.tables\nLIMIT 20;";
 
 export default function SqlWorkbench({ connection }: Props) {
+  const { t } = useI18n();
   const storedSql = useSqlWorkbenchStore(
     state => state.sqlByConnection[connection.id]
   );
+  const storedDb = useSqlWorkbenchStore(
+    state => state.dbByConnection[connection.id]
+  );
   const setStoredSql = useSqlWorkbenchStore(state => state.setSql);
+  const setStoredDb = useSqlWorkbenchStore(state => state.setDb);
 
   const [databases, setDatabases] = useState<string[]>([]);
-  const [selectedDb, setSelectedDb] = useState("");
+  const [selectedDb, setSelectedDbState] = useState(storedDb ?? "");
   const [tables, setTables] = useState<string[]>([]);
   const [selectedTable, setSelectedTable] = useState("");
   const [columnsByTable, setColumnsByTable] = useState<
@@ -146,6 +152,11 @@ export default function SqlWorkbench({ connection }: Props) {
   function setSql(next: string) {
     setSqlState(next);
     setStoredSql(connection.id, next);
+  }
+
+  function setSelectedDb(next: string) {
+    setSelectedDbState(next);
+    setStoredDb(connection.id, next);
   }
   const [cursor, setCursor] = useState(0);
   const [selectedSuggestion, setSelectedSuggestion] = useState(0);
@@ -180,9 +191,12 @@ export default function SqlWorkbench({ connection }: Props) {
       const sorted = [...names].sort((a, b) => a.localeCompare(b));
 
       setDatabases(sorted);
-      setSelectedDb(previous =>
-        previous && sorted.includes(previous) ? previous : sorted[0] ?? ""
-      );
+      setSelectedDbState(previous => {
+        const next =
+          previous && sorted.includes(previous) ? previous : sorted[0] ?? "";
+        setStoredDb(connection.id, next);
+        return next;
+      });
     } catch (e) {
       setError(String(e));
       setDatabases([]);
@@ -284,6 +298,22 @@ export default function SqlWorkbench({ connection }: Props) {
     fillEditor(`DELETE FROM ${selectedTable}\nWHERE time = ?;`);
   }
 
+  function insertUpdate() {
+    if (!selectedTable) return;
+    const columns = selectedColumns.length > 0 ? selectedColumns : ["col1"];
+    const assignments = columns
+      .filter(column => column !== "time")
+      .slice(0, 3)
+      .map(column => `${column} = ?`);
+
+    const setClause =
+      assignments.length > 0 ? assignments.join(",\n  ") : "col1 = ?";
+
+    fillEditor(
+      `UPDATE ${selectedTable}\nSET ${setClause}\nWHERE time = ?;`
+    );
+  }
+
   const currentToken = useMemo(() => {
     const before = sql.slice(0, cursor);
     const match = /[A-Za-z0-9_.*]*$/.exec(before);
@@ -370,14 +400,14 @@ export default function SqlWorkbench({ connection }: Props) {
 
   async function runQuery() {
     if (!selectedDb) {
-      setError("Select a database first");
+      setError(t("workbench.selectDb"));
       return;
     }
 
     const query = sql.trim();
 
     if (!query) {
-      setError("SQL query is empty");
+      setError(t("workbench.emptyQuery"));
       return;
     }
 
@@ -446,7 +476,7 @@ export default function SqlWorkbench({ connection }: Props) {
     <section className="sql-workbench">
       <div className="explorer-toolbar">
         <div>
-          <h2>SQL Workbench</h2>
+          <h2>{t("workbench.title")}</h2>
           <p>
             {connection.name} · {connection.url}
           </p>
@@ -459,7 +489,7 @@ export default function SqlWorkbench({ connection }: Props) {
             disabled={loadingMeta || databases.length === 0}
           >
             {databases.length === 0 ? (
-              <option value="">No database</option>
+              <option value="">{t("workbench.noDb")}</option>
             ) : (
               databases.map(database => (
                 <option key={database} value={database}>
@@ -479,7 +509,7 @@ export default function SqlWorkbench({ connection }: Props) {
             ) : (
               <Play size={15} />
             )}
-            Run
+            {t("workbench.run")}
           </button>
         </div>
       </div>
@@ -488,7 +518,7 @@ export default function SqlWorkbench({ connection }: Props) {
         <div className="explorer-error">
           <AlertCircle size={17} />
           <span>{error}</span>
-          <button onClick={() => setError("")}>Dismiss</button>
+          <button onClick={() => setError("")}>{t("common.dismiss")}</button>
         </div>
       )}
 
@@ -497,7 +527,7 @@ export default function SqlWorkbench({ connection }: Props) {
           <div className="panel-title">
             <span>
               <Terminal size={15} />
-              Query
+              {t("workbench.query")}
             </span>
             <span className="panel-count">Ctrl+Enter</span>
           </div>
@@ -545,8 +575,7 @@ export default function SqlWorkbench({ connection }: Props) {
           </div>
 
           <p className="form-hint">
-            Autocomplete: SQL keywords, table names, and table columns from the
-            selected database. Use Tab/Enter to accept, Ctrl+Enter to run.
+            {t("workbench.autocompleteHint")}
           </p>
 
           <div className="query-templates">
@@ -557,7 +586,7 @@ export default function SqlWorkbench({ connection }: Props) {
               title="Table used by template buttons"
             >
               {tables.length === 0 ? (
-                <option value="">No table</option>
+                <option value="">{t("workbench.noTable")}</option>
               ) : (
                 tables.map(table => (
                   <option key={table} value={table}>
@@ -597,6 +626,15 @@ export default function SqlWorkbench({ connection }: Props) {
             <button
               type="button"
               className="small-button"
+              onClick={insertUpdate}
+              disabled={!selectedTable}
+            >
+              UPDATE
+            </button>
+
+            <button
+              type="button"
+              className="small-button"
               onClick={insertDelete}
               disabled={!selectedTable}
             >
@@ -607,7 +645,7 @@ export default function SqlWorkbench({ connection }: Props) {
 
         <div className="explorer-panel workbench-results-panel">
           <div className="panel-title">
-            <span>Results</span>
+            <span>{t("workbench.results")}</span>
             {result && (
               <span className="workbench-result-meta">
                 <Clock3 size={13} />
@@ -617,10 +655,10 @@ export default function SqlWorkbench({ connection }: Props) {
           </div>
 
           {!result ? (
-            <div className="explorer-empty">Run a query to see results.</div>
+            <div className="explorer-empty">{t("workbench.runPrompt")}</div>
           ) : result.rows.length === 0 ? (
             <pre className="workbench-raw">
-              {result.raw.trim() || "Query executed successfully."}
+              {result.raw.trim() || t("workbench.success")}
             </pre>
           ) : (
             <div className="workbench-table-wrap">
