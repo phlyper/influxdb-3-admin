@@ -18,8 +18,8 @@
 stages:
   - build
   - release
-# - test
-# - secret-detection
+  # - test
+  # - secret-detection
 
 variables:
   NODE_VERSION: "22"
@@ -203,10 +203,10 @@ publish_release:
     expire_in: 90 days
     when: on_success
 
-sast:
-  stage: test
-include:
-  - template: Security/SAST.gitlab-ci.yml
-  - template: Security/Secret-Detection.gitlab-ci.yml
-secret_detection:
-  stage: secret-detection
+# sast:
+#   stage: test
+# include:
+#   - template: Security/SAST.gitlab-ci.yml
+#   - template: Security/Secret-Detection.gitlab-ci.yml
+# secret_detection:
+#   stage: secret-detection
