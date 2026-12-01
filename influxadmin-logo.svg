@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="InfluxAdmin logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#171c26"/>
+      <stop offset="1" stop-color="#0b0f16"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.35" cy="0.25" r="0.8">
+      <stop offset="0" stop-color="#2dd4bf" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="db" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5eead4"/>
+      <stop offset="0.55" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="url(#bg)" stroke="#0d9488" stroke-width="8"/>
+  <rect x="24" y="24" width="464" height="464" rx="104" fill="url(#glow)"/>
+
+  <!-- Database cylinder -->
+  <path d="M156 168 V348 C156 369 201 384 256 384 C311 384 356 369 356 348 V168 Z" fill="url(#db)"/>
+  <ellipse cx="256" cy="168" rx="100" ry="34" fill="#5eead4" stroke="#0b0f16" stroke-width="6"/>
+
+  <!-- Stacked layers -->
+  <path d="M156 228 C156 249 201 264 256 264 C311 264 356 249 356 228" fill="none" stroke="#0d9488" stroke-width="8" opacity="0.45"/>
+  <path d="M156 288 C156 309 201 324 256 324 C311 324 356 309 356 288" fill="none" stroke="#0d9488" stroke-width="8" opacity="0.45"/>
+
+  <!-- Query prompt carved into the database -->
+  <text x="256" y="312" text-anchor="middle" fill="#0b0f16" font-family="Consolas, Courier New, monospace" font-size="128" font-weight="700">&gt;</text>
+</svg>

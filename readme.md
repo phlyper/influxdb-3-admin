@@ -1,7 +1,12 @@
 # InfluxDB Admin v3
 
-# influxdb-3-admin
+![Logo InfluxAdmin](influxadmin-logo.svg)
+
+## influxdb-3-admin
+
 influxdb-3-admin
+
+![InfluxAdmin](influxadmin-product.svg)
 
 ### Installation et compilation sur Linux
 
@@ -77,9 +82,9 @@ Les artefacts seront produits dans :
 ```sh
 src-tauri/target/release/bundle/
 ├── appimage/
-│   └── InfluxAdmin_0.1.0_amd64.AppImage
+│   └── InfluxAdmin_0.8.0_amd64.AppImage
 ├── deb/
-│    └── influxadmin_0.1.0_amd64.deb
+│    └── influxadmin_0.8.0_amd64.deb
 └── influxadmin.exe
 ```
 
