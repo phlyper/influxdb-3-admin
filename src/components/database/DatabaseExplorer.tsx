@@ -12,6 +12,7 @@ import {
 
 import { influxApi, Connection } from "../../services/tauri";
 import { useSqlWorkbenchStore } from "../../stores/sqlWorkbench";
+import { useDataExplorerStore } from "../../stores/dataExplorer";
 import type {
   ColumnInfo,
   CreateTableInput,
@@ -22,6 +23,7 @@ import CreateTableForm from "./CreateTableForm";
 import TableList from "./TableList";
 import SchemaViewer from "./SchemaViewer";
 import TableStructureModal from "./TableStructureModal";
+import AppSwitch from "../ui/AppSwitch";
 
 interface Props {
   connection: Connection;
@@ -30,17 +32,34 @@ interface Props {
 
 export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props) {
   const openInWorkbench = useSqlWorkbenchStore(state => state.openInWorkbench);
+  const storedDb = useDataExplorerStore(s => s.dbByConnection[connection.id]);
+  const storedTable = useDataExplorerStore(s => s.tableByConnection[connection.id]);
+  const storedShowSystem = useDataExplorerStore(s => s.showSystemTablesByConnection[connection.id]);
+  const setStoredDb = useDataExplorerStore(s => s.setDb);
+  const setStoredTable = useDataExplorerStore(s => s.setTable);
+  const setStoredShowSystem = useDataExplorerStore(s => s.setShowSystemTables);
+
   const [databases, setDatabases] = useState<string[]>([]);
-  const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
+  const [selectedDatabase, setSelectedDatabaseState] = useState<string | null>(storedDb ?? null);
 
   const [tables, setTables] = useState<TableInfo[]>([]);
   const [selectedTable, setSelectedTable] = useState<TableInfo | null>(null);
   const [columns, setColumns] = useState<ColumnInfo[]>([]);
 
   const [newDatabase, setNewDatabase] = useState("");
-  const [showSystemTables, setShowSystemTables] = useState(false);
+  const [showSystemTables, setShowSystemTablesState] = useState(storedShowSystem ?? false);
   const [showCreateTable, setShowCreateTable] = useState(false);
   const [showStructureModal, setShowStructureModal] = useState(false);
+
+  function setSelectedDatabase(db: string | null) {
+    setSelectedDatabaseState(db);
+    setStoredDb(connection.id, db ?? "");
+  }
+
+  function setShowSystemTables(show: boolean) {
+    setShowSystemTablesState(show);
+    setStoredShowSystem(connection.id, show);
+  }
 
   const [loadingDatabases, setLoadingDatabases] = useState(false);
   const [loadingTables, setLoadingTables] = useState(false);
@@ -59,21 +78,25 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
 
       setDatabases(sorted);
 
-      setSelectedDatabase(previous => {
+      setSelectedDatabaseState(previous => {
+        let next: string | null;
         if (preferredDatabase && sorted.includes(preferredDatabase)) {
-          return preferredDatabase;
+          next = preferredDatabase;
+        } else if (previous && sorted.includes(previous)) {
+          next = previous;
+        } else if (storedDb && sorted.includes(storedDb)) {
+          next = storedDb;
+        } else {
+          next = sorted[0] ?? null;
         }
-
-        if (previous && sorted.includes(previous)) {
-          return previous;
-        }
-
-        return sorted[0] ?? null;
+        setStoredDb(connection.id, next ?? "");
+        return next;
       });
     } catch (e) {
       setError(String(e));
       setDatabases([]);
-      setSelectedDatabase(null);
+      setSelectedDatabaseState(null);
+      setStoredDb(connection.id, "");
     } finally {
       setLoadingDatabases(false);
     }
@@ -93,9 +116,9 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
           preferredTable &&
           result.some(table => table.name === preferredTable)
         ) {
-          return (
-            result.find(table => table.name === preferredTable) ?? null
-          );
+          const found = result.find(table => table.name === preferredTable) ?? null;
+          setStoredTable(connection.id, found?.name ?? "");
+          return found;
         }
 
         if (
@@ -106,15 +129,27 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
               table.schema === previous.schema
           )
         ) {
+          setStoredTable(connection.id, previous.name);
           return previous;
         }
 
-        return result[0] ?? null;
+        if (storedTable) {
+          const found = result.find(table => table.name === storedTable) ?? null;
+          if (found) {
+            setStoredTable(connection.id, found.name);
+            return found;
+          }
+        }
+
+        const fallback = result[0] ?? null;
+        setStoredTable(connection.id, fallback?.name ?? "");
+        return fallback;
       });
     } catch (e) {
       setError(String(e));
       setTables([]);
       setSelectedTable(null);
+      setStoredTable(connection.id, "");
     } finally {
       setLoadingTables(false);
     }
@@ -318,6 +353,10 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
     onOpenWorkbench?.();
   }
 
+  useEffect(() => {
+    setStoredTable(connection.id, selectedTable?.name ?? "");
+  }, [selectedTable, connection.id, setStoredTable]);
+
   const canDeleteDatabase =
     Boolean(selectedDatabase) &&
     selectedDatabase !== "_internal" &&
@@ -442,12 +481,10 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
 
             <div className="panel-title-actions">
               <label className="panel-toggle">
-                <input
-                  type="checkbox"
+                <AppSwitch
                   checked={showSystemTables}
-                  onChange={event =>
-                    setShowSystemTables(event.target.checked)
-                  }
+                  onChange={setShowSystemTables}
+                  aria-label="Show system tables"
                 />
                 System
               </label>

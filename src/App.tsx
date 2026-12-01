@@ -23,6 +23,7 @@ import DatabaseExplorer from "./components/database/DatabaseExplorer";
 import MonitoringDashboard from "./components/monitoring/MonitoringDashboard";
 import SqlWorkbench from "./components/query/SqlWorkbench";
 import SettingsView from "./components/settings/SettingsView";
+import DebugPanel from "./components/debug/DebugPanel";
 import { connectionApi, influxApi } from "./services/tauri";
 import { sshApi } from "./services/ssh";
 import { useI18n } from "./i18n";
@@ -49,6 +50,7 @@ export default function App() {
     const { t } = useI18n();
     const sidebarCollapsed = useSettingsStore((state) => state.sidebarCollapsed);
     const toggleSidebar = useSettingsStore((state) => state.toggleSidebar);
+    const debugPanel = useSettingsStore((state) => state.debugPanel);
 
     const [profiles, setProfiles] = useState<ConnectionProfile[]>([]);
     const [sessions, setSessions] = useState<Record<string, Session>>({});
@@ -650,6 +652,8 @@ export default function App() {
                 {/* SETTINGS */}
 
                 {view === "settings" && <SettingsView />}
+
+                {debugPanel && <DebugPanel />}
 
                 {/* EMPTY STATE */}
 

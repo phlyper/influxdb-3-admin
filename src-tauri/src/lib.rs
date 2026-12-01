@@ -72,6 +72,7 @@ pub fn run() {
             commands::influxdb::update_table,
             commands::influxdb::delete_table,
             commands::influxdb::execute_sql,
+            commands::influxdb::write_line_protocol,
             commands::influxdb::list_tables,
             commands::influxdb::get_table_columns,
             // Connections

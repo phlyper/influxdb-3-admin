@@ -53,6 +53,12 @@ const en = {
   "settings.languageDesc": "Choose the interface language.",
   "settings.english": "English",
   "settings.french": "Français",
+  "settings.debugMode": "Debug mode",
+  "settings.debugModeDesc": "Capture SQL queries and InfluxDB API request/response logs.",
+  "settings.debugPanel": "Debug zone",
+  "settings.debugPanelDesc": "Show the debug panel in the application interface.",
+  "settings.enable": "Enable",
+  "settings.show": "Show",
 
   "workbench.title": "SQL Workbench",
   "workbench.run": "Run",

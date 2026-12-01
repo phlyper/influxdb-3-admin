@@ -13,6 +13,7 @@ import type { Connection } from "../../services/tauri";
 import { useSqlWorkbenchStore } from "../../stores/sqlWorkbench";
 import { useI18n } from "../../i18n";
 import type { TableInfo } from "../../types/explorer";
+import AppSwitch from "../ui/AppSwitch";
 
 interface Props {
   connection: Connection;
@@ -420,6 +421,16 @@ export default function SqlWorkbench({ connection }: Props) {
     });
   }
 
+  function isLineProtocol(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || trimmed.startsWith("--") || trimmed.startsWith("//")) return false;
+    // Heuristic: line protocol has measurement+space+field, and not a typical SQL verb
+    if (/^\s*(SELECT|SHOW|CREATE|ALTER|DROP|DELETE|INSERT|UPDATE|WITH)\b/i.test(trimmed)) {
+      return false;
+    }
+    return /^[a-zA-Z0-9_.,=\\/"' -]+ [a-zA-Z0-9_]+=[^\s]+/.test(trimmed.split("\n")[0]);
+  }
+
   async function runQuery() {
     if (!selectedDb) {
       setError(t("workbench.selectDb"));
@@ -439,6 +450,25 @@ export default function SqlWorkbench({ connection }: Props) {
     const started = performance.now();
 
     try {
+      if (isLineProtocol(query)) {
+        const raw = await influxApi.writeLineProtocol(connection, selectedDb, query);
+        setResult({
+          columns: ["status"],
+          rows: [{ status: raw || "Write successful" }],
+          raw: raw || "Write successful",
+          durationMs: performance.now() - started
+        });
+        return;
+      }
+
+      if (/^\s*(INSERT|UPDATE|DELETE|MERGE)\b/i.test(query)) {
+        throw new Error(
+          "InfluxDB 3 Core does not support SQL DML (INSERT/UPDATE/DELETE) via /api/v3/query_sql. " +
+          "Use line protocol with POST /api/v3/write_lp instead (WRITE LP template button), " +
+          "or check the Debug panel for request/response details."
+        );
+      }
+
       const raw = await influxApi.query(connection, selectedDb, query);
       const rows = parseJsonLines(raw);
       const columns = Array.from(
@@ -604,10 +634,10 @@ export default function SqlWorkbench({ connection }: Props) {
             <div className="query-templates-row">
 
                 <label className="panel-toggle">
-                    <input
-                        type="checkbox"
+                    <AppSwitch
                         checked={showSystemTables}
-                        onChange={event => setShowSystemTables(event.target.checked)}
+                        onChange={setShowSystemTables}
+                        aria-label="Show system tables"
                     />
                     System
                 </label>

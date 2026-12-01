@@ -200,6 +200,25 @@ pub async fn execute_sql(
 }
 
 #[tauri::command]
+pub async fn write_line_protocol(
+    url: String,
+    token: String,
+    database: String,
+    line_protocol: String,
+) -> Result<String, String> {
+    if database.trim().is_empty() {
+        return Err("Database name is required".into());
+    }
+
+    if line_protocol.trim().is_empty() {
+        return Err("Line protocol is empty".into());
+    }
+
+    let client = InfluxClient::new(url, token);
+    client.write_lp(database, line_protocol).await
+}
+
+#[tauri::command]
 pub async fn list_tables(
     url: String,
     token: String,
