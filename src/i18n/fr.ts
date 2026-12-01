@@ -13,6 +13,8 @@ const fr: Record<keyof typeof en, string> = {
   "sidebar.monitoring": "Supervision",
   "sidebar.sql": "Atelier SQL",
   "sidebar.settings": "Paramètres",
+  "sidebar.collapse": "Réduire la barre latérale",
+  "sidebar.expand": "Étendre la barre latérale",
 
   "header.dashboard": "Tableau de bord",
   "header.adminSubtitle": "Administration InfluxDB 3 Core",
@@ -53,6 +55,12 @@ const fr: Record<keyof typeof en, string> = {
   "settings.languageDesc": "Choisir la langue de l'interface.",
   "settings.english": "English",
   "settings.french": "Français",
+  "settings.debugMode": "Mode debug",
+  "settings.debugModeDesc": "Capturer les requêtes SQL et les logs requête/réponse de l'API InfluxDB.",
+  "settings.debugPanel": "Zone debug",
+  "settings.debugPanelDesc": "Afficher la zone debug dans l'interface de l'application.",
+  "settings.enable": "Activer",
+  "settings.show": "Afficher",
 
   "workbench.title": "Atelier SQL",
   "workbench.run": "Exécuter",

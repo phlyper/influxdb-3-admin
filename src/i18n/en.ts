@@ -11,6 +11,8 @@ const en = {
   "sidebar.monitoring": "Monitoring",
   "sidebar.sql": "SQL Workbench",
   "sidebar.settings": "Settings",
+  "sidebar.collapse": "Collapse sidebar",
+  "sidebar.expand": "Expand sidebar",
 
   "header.dashboard": "Dashboard",
   "header.adminSubtitle": "InfluxDB 3 Core Administration",
@@ -51,6 +53,12 @@ const en = {
   "settings.languageDesc": "Choose the interface language.",
   "settings.english": "English",
   "settings.french": "Français",
+  "settings.debugMode": "Debug mode",
+  "settings.debugModeDesc": "Capture SQL queries and InfluxDB API request/response logs.",
+  "settings.debugPanel": "Debug zone",
+  "settings.debugPanelDesc": "Show the debug panel in the application interface.",
+  "settings.enable": "Enable",
+  "settings.show": "Show",
 
   "workbench.title": "SQL Workbench",
   "workbench.run": "Run",

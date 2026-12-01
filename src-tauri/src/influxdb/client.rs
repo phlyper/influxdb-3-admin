@@ -188,6 +188,57 @@ impl InfluxClient {
         ).await
     }
 
+    /// Deletes a table via the v3 configure API.
+    pub async fn delete_table(
+        &self,
+        database: String,
+        table: String
+    ) -> Result<String, String> {
+        let path = format!(
+            "/api/v3/configure/table?db={}&table={}",
+            url::form_urlencoded::byte_serialize(database.as_bytes()).collect::<String>(),
+            url::form_urlencoded::byte_serialize(table.as_bytes()).collect::<String>()
+        );
+
+        self.request(Method::DELETE, &path, None).await
+    }
+
+    /// Writes line protocol via `POST /api/v3/write_lp`.
+    pub async fn write_lp(
+        &self,
+        database: String,
+        line_protocol: String
+    ) -> Result<String, String> {
+        let path = format!(
+            "/api/v3/write_lp?db={}",
+            url::form_urlencoded::byte_serialize(database.as_bytes()).collect::<String>()
+        );
+
+        let url = format!("{}{}", self.base_url, path);
+        let response = self.http
+            .post(url)
+            .bearer_auth(&self.token)
+            .header("Content-Type", "text/plain; charset=utf-8")
+            .body(line_protocol)
+            .send()
+            .await
+            .map_err(|e| format!("Connection error: {e}"))?;
+
+        let status = response.status();
+        let content = response.text().await
+            .map_err(|e| e.to_string())?;
+
+        if !status.is_success() {
+            return Err(format!("InfluxDB error {}: {}", status, content));
+        }
+
+        if content.trim().is_empty() {
+            Ok("Write successful".to_string())
+        } else {
+            Ok(content)
+        }
+    }
+
     pub async fn query_sql(
         &self,
         database: String,

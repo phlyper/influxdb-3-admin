@@ -11,6 +11,67 @@ import type {
   UpdateTableInput
 } from "../types/explorer";
 import type { ServerInfo } from "../types/monitoring";
+import { useDebugStore } from "../stores/debug";
+import { useSettingsStore } from "../stores/settings";
+
+function debugEnabled() {
+  return useSettingsStore.getState().debugMode;
+}
+
+function logDebug(entry: {
+  kind: "sql" | "api" | "error";
+  label: string;
+  request?: string;
+  response?: string;
+  status?: "ok" | "error";
+}) {
+  if (!debugEnabled()) return;
+  useDebugStore.getState().addEntry(entry);
+}
+
+async function tracedInvoke<T>(
+  command: string,
+  args: Record<string, unknown>,
+  label: string,
+  kind: "sql" | "api" = "api",
+  requestText?: string
+): Promise<T> {
+  const enabled = debugEnabled();
+  const request =
+    requestText ??
+    JSON.stringify(
+      { command, ...args, token: args.token ? "[redacted]" : undefined },
+      null,
+      2
+    );
+
+  try {
+    const result = await invoke<T>(command, args);
+    if (enabled) {
+      logDebug({
+        kind,
+        label,
+        request,
+        response:
+          typeof result === "string" ? result : JSON.stringify(result, null, 2),
+        status: "ok"
+      });
+    }
+    return result;
+  } catch (e) {
+    const message = String(e);
+    if (enabled) {
+      logDebug({
+        kind: "error",
+        label,
+        request,
+        response: message,
+        status: "error"
+      });
+    }
+    throw e;
+  }
+}
 
 export interface Connection {
   id: string;
@@ -21,90 +82,107 @@ export interface Connection {
 
 export const influxApi = {
   test: (connection: Connection) =>
-    invoke<string>("test_connection", {
+    tracedInvoke<string>("test_connection", {
       url: connection.url,
       token: connection.token
-    }),
+    }, "test_connection"),
 
   serverInfo: (connection: Connection) =>
-    invoke<ServerInfo>("server_info", {
+    tracedInvoke<ServerInfo>("server_info", {
       url: connection.url,
       token: connection.token
-    }),
+    }, "server_info"),
 
   metrics: (connection: Connection) =>
-    invoke<string>("server_metrics", {
+    tracedInvoke<string>("server_metrics", {
       url: connection.url,
       token: connection.token
-    }),
+    }, "server_metrics"),
 
   databases: (connection: Connection) =>
-    invoke<string[]>("list_databases", {
+    tracedInvoke<string[]>("list_databases", {
       url: connection.url,
       token: connection.token
-    }),
+    }, "list_databases"),
 
-  createDatabase: (
-    connection: Connection,
-    name: string
-  ) =>
-    invoke<string>("create_database", {
+  createDatabase: (connection: Connection, name: string) =>
+    tracedInvoke<string>("create_database", {
       url: connection.url,
       token: connection.token,
       name
-    }),
+    }, "create_database"),
 
-  deleteDatabase: (
-    connection: Connection,
-    name: string
-  ) =>
-    invoke<string>("delete_database", {
+  deleteDatabase: (connection: Connection, name: string) =>
+    tracedInvoke<string>("delete_database", {
       url: connection.url,
       token: connection.token,
       name
-    }),
+    }, "delete_database"),
 
-  createTable: (
-    connection: Connection,
-    input: CreateTableInput
-  ) =>
-    invoke<string>("create_table", {
+  createTable: (connection: Connection, input: CreateTableInput) =>
+    tracedInvoke<string>("create_table", {
       url: connection.url,
       token: connection.token,
       input
-    }),
+    }, "create_table"),
 
-  updateTable: (
-    connection: Connection,
-    input: UpdateTableInput
-  ) =>
-    invoke<string>("update_table", {
+  updateTable: (connection: Connection, input: UpdateTableInput) =>
+    tracedInvoke<string>("update_table", {
       url: connection.url,
       token: connection.token,
       input
-    }),
+    }, "update_table"),
+
+  deleteTable: (connection: Connection, database: string, table: string) =>
+    tracedInvoke<string>("delete_table", {
+      url: connection.url,
+      token: connection.token,
+      database,
+      table
+    }, "delete_table"),
 
   query: (
     connection: Connection,
     database: string,
     query: string
   ) =>
-    invoke<string>("execute_sql", {
-      url: connection.url,
-      token: connection.token,
-      database,
-      query
-    }),
+    tracedInvoke<string>(
+      "execute_sql",
+      {
+        url: connection.url,
+        token: connection.token,
+        database,
+        query
+      },
+      "execute_sql",
+      "sql",
+      `POST /api/v3/query_sql\ndb=${database}\n\n${query}`
+    ),
 
-  tables: (
+  writeLineProtocol: (
     connection: Connection,
-    database: string
+    database: string,
+    lineProtocol: string
   ) =>
-    invoke<TableInfo[]>("list_tables", {
+    tracedInvoke<string>(
+      "write_line_protocol",
+      {
+        url: connection.url,
+        token: connection.token,
+        database,
+        lineProtocol
+      },
+      "write_line_protocol",
+      "api",
+      `POST /api/v3/write_lp?db=${database}\nContent-Type: text/plain\n\n${lineProtocol}`
+    ),
+
+  tables: (connection: Connection, database: string) =>
+    tracedInvoke<TableInfo[]>("list_tables", {
       url: connection.url,
       token: connection.token,
       database
-    }),
+    }, "list_tables"),
 
   columns: (
     connection: Connection,
@@ -112,13 +190,13 @@ export const influxApi = {
     schema: string,
     table: string
   ) =>
-    invoke<ColumnInfo[]>("get_table_columns", {
+    tracedInvoke<ColumnInfo[]>("get_table_columns", {
       url: connection.url,
       token: connection.token,
       database,
       schema,
       table
-    })
+    }, "get_table_columns")
 };
 
 export const connectionApi = {

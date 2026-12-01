@@ -162,6 +162,25 @@ pub async fn update_table(
 }
 
 #[tauri::command]
+pub async fn delete_table(
+    url: String,
+    token: String,
+    database: String,
+    table: String
+) -> Result<String, String> {
+    if database.trim().is_empty() {
+        return Err("Database name is required".into());
+    }
+
+    if table.trim().is_empty() {
+        return Err("Table name is required".into());
+    }
+
+    let client = InfluxClient::new(url, token);
+    client.delete_table(database, table).await
+}
+
+#[tauri::command]
 pub async fn execute_sql(
     url: String,
     token: String,
@@ -178,6 +197,25 @@ pub async fn execute_sql(
 
     let client = InfluxClient::new(url, token);
     client.query_sql(database, query).await
+}
+
+#[tauri::command]
+pub async fn write_line_protocol(
+    url: String,
+    token: String,
+    database: String,
+    line_protocol: String,
+) -> Result<String, String> {
+    if database.trim().is_empty() {
+        return Err("Database name is required".into());
+    }
+
+    if line_protocol.trim().is_empty() {
+        return Err("Line protocol is empty".into());
+    }
+
+    let client = InfluxClient::new(url, token);
+    client.write_lp(database, line_protocol).await
 }
 
 #[tauri::command]

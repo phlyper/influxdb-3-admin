@@ -12,6 +12,8 @@ import { influxApi } from "../../services/tauri";
 import type { Connection } from "../../services/tauri";
 import { useSqlWorkbenchStore } from "../../stores/sqlWorkbench";
 import { useI18n } from "../../i18n";
+import type { TableInfo } from "../../types/explorer";
+import AppSwitch from "../ui/AppSwitch";
 
 interface Props {
   connection: Connection;
@@ -126,7 +128,7 @@ function cellText(value: unknown): string {
   return JSON.stringify(value);
 }
 
-const DEFAULT_SQL = "SELECT *\nFROM information_schema.tables\nLIMIT 20;";
+const DEFAULT_SQL = "SELECT *\nFROM information_schema.tables\n WHERE time >= now() - 1d LIMIT 20;";
 
 export default function SqlWorkbench({ connection }: Props) {
   const { t } = useI18n();
@@ -136,13 +138,21 @@ export default function SqlWorkbench({ connection }: Props) {
   const storedDb = useSqlWorkbenchStore(
     state => state.dbByConnection[connection.id]
   );
+  const storedTable = useSqlWorkbenchStore(
+    state => state.tableByConnection[connection.id]
+  );
+  const showSystemTables = useSqlWorkbenchStore(state => state.showSystemTables);
   const setStoredSql = useSqlWorkbenchStore(state => state.setSql);
   const setStoredDb = useSqlWorkbenchStore(state => state.setDb);
+  const setStoredTable = useSqlWorkbenchStore(state => state.setTable);
+  const setShowSystemTables = useSqlWorkbenchStore(
+    state => state.setShowSystemTables
+  );
 
   const [databases, setDatabases] = useState<string[]>([]);
   const [selectedDb, setSelectedDbState] = useState(storedDb ?? "");
-  const [tables, setTables] = useState<string[]>([]);
-  const [selectedTable, setSelectedTable] = useState("");
+  const [allTables, setAllTables] = useState<TableInfo[]>([]);
+  const [selectedTable, setSelectedTableState] = useState(storedTable ?? "");
   const [columnsByTable, setColumnsByTable] = useState<
     Record<string, string[]>
   >({});
@@ -157,6 +167,11 @@ export default function SqlWorkbench({ connection }: Props) {
   function setSelectedDb(next: string) {
     setSelectedDbState(next);
     setStoredDb(connection.id, next);
+  }
+
+  function setSelectedTable(next: string) {
+    setSelectedTableState(next);
+    setStoredTable(connection.id, next);
   }
   const [cursor, setCursor] = useState(0);
   const [selectedSuggestion, setSelectedSuggestion] = useState(0);
@@ -174,7 +189,7 @@ export default function SqlWorkbench({ connection }: Props) {
 
   useEffect(() => {
     if (!selectedDb) {
-      setTables([]);
+      setAllTables([]);
       setColumnsByTable({});
       return;
     }
@@ -201,6 +216,7 @@ export default function SqlWorkbench({ connection }: Props) {
       setError(String(e));
       setDatabases([]);
       setSelectedDb("");
+      setAllTables([]);
     } finally {
       setLoadingMeta(false);
     }
@@ -211,32 +227,24 @@ export default function SqlWorkbench({ connection }: Props) {
 
     try {
       const tableInfos = await influxApi.tables(connection, database);
-      const tableNames = tableInfos.map(table => table.name);
-      const uniqueTables = Array.from(new Set(tableNames)).sort((a, b) =>
-        a.localeCompare(b)
-      );
+      setAllTables(tableInfos);
 
-      setTables(uniqueTables);
-      setSelectedTable(previous =>
-        previous && uniqueTables.includes(previous)
-          ? previous
-          : uniqueTables[0] ?? ""
-      );
+      const uniqueTableNames = Array.from(
+        new Set(tableInfos.map(table => table.name))
+      ).sort((a, b) => a.localeCompare(b));
 
       const columnEntries = await Promise.all(
-        uniqueTables.map(async table => {
+        uniqueTableNames.map(async table => {
           try {
+            const info = tableInfos.find(item => item.name === table);
             const columns = await influxApi.columns(
               connection,
               database,
-              "iox",
+              info?.schema ?? "iox",
               table
             );
 
-            return [
-              table,
-              columns.map(column => column.name)
-            ] as const;
+            return [table, columns.map(column => column.name)] as const;
           } catch {
             return [table, []] as const;
           }
@@ -246,13 +254,33 @@ export default function SqlWorkbench({ connection }: Props) {
       setColumnsByTable(Object.fromEntries(columnEntries));
     } catch (e) {
       setError(String(e));
-      setTables([]);
-      setSelectedTable("");
+      setAllTables([]);
       setColumnsByTable({});
     } finally {
       setLoadingMeta(false);
     }
   }
+
+  const visibleTables = useMemo(() => {
+    const filtered = showSystemTables
+      ? allTables
+      : allTables.filter(table => table.schema === "iox");
+
+    return Array.from(new Set(filtered.map(table => table.name))).sort((a, b) =>
+      a.localeCompare(b)
+    );
+  }, [allTables, showSystemTables]);
+
+  useEffect(() => {
+    setSelectedTableState(previous => {
+      const next =
+        previous && visibleTables.includes(previous)
+          ? previous
+          : visibleTables[0] ?? "";
+      setStoredTable(connection.id, next);
+      return next;
+    });
+  }, [visibleTables, connection.id, setStoredTable]);
 
   const selectedColumns = useMemo(
     () => (selectedTable ? columnsByTable[selectedTable] ?? [] : []),
@@ -286,32 +314,27 @@ export default function SqlWorkbench({ connection }: Props) {
     fillEditor(`SELECT\n  ${list}\nFROM ${selectedTable}\nLIMIT 100;`);
   }
 
-  function insertInsertInto() {
+  function insertWriteLp() {
     if (!selectedTable) return;
-    const columns = selectedColumns.length > 0 ? selectedColumns : ["col1", "col2"];
-    const values = columns.map(() => "?").join(", ");
-    fillEditor(`INSERT INTO ${selectedTable} (${columns.join(", ")})\nVALUES (${values});`);
+    const cols = selectedColumns.length > 0 ? selectedColumns : ["field1"];
+    const tags = cols.slice(0, 1);
+    const fields = cols.slice(1, 3);
+    const tagPart = tags.map(t => `${t}=value`).join(",");
+    const fieldPart = (fields.length > 0 ? fields : ["field1"]).map(f => `${f}=0`).join(",");
+    // InfluxDB 3 Core line protocol: measurement,tag=value field=value [timestamp]
+    fillEditor(`${selectedTable}${tagPart ? "," + tagPart : ""} ${fieldPart}`);
   }
 
   function insertDelete() {
     if (!selectedTable) return;
-    fillEditor(`DELETE FROM ${selectedTable}\nWHERE time = ?;`);
+    // InfluxDB 3 Core uses HTTP DELETE on write_lp or SQL DELETE is unsupported via query_sql;
+    // show the correct delete predicate template via SQL where supported, or advise API.
+    fillEditor(`-- DELETE is not supported via SQL query_sql in InfluxDB 3 Core.\n-- Use: DELETE FROM ${selectedTable} WHERE ... (if supported by your version)\n-- Or use the HTTP API: DELETE /api/v3/configure/table?db=...&table=...\nDELETE FROM ${selectedTable} WHERE time < now() - INTERVAL '1 day';`);
   }
 
   function insertUpdate() {
     if (!selectedTable) return;
-    const columns = selectedColumns.length > 0 ? selectedColumns : ["col1"];
-    const assignments = columns
-      .filter(column => column !== "time")
-      .slice(0, 3)
-      .map(column => `${column} = ?`);
-
-    const setClause =
-      assignments.length > 0 ? assignments.join(",\n  ") : "col1 = ?";
-
-    fillEditor(
-      `UPDATE ${selectedTable}\nSET ${setClause}\nWHERE time = ?;`
-    );
+    fillEditor(`-- UPDATE/INSERT DML is not supported via SQL query_sql in InfluxDB 3 Core.\n-- To write data, use line protocol (POST /api/v3/write_lp):\n-- ${selectedTable},tag=value field=value\n-- Example:\n-- ${selectedTable},host=server1 value=42`);
   }
 
   const currentToken = useMemo(() => {
@@ -336,7 +359,7 @@ export default function SqlWorkbench({ connection }: Props) {
       }
     }
 
-    for (const table of tables) {
+    for (const table of visibleTables) {
       if (table.toLowerCase().startsWith(needle)) {
         items.push({ value: table, kind: "table", detail: "table" });
       }
@@ -370,7 +393,7 @@ export default function SqlWorkbench({ connection }: Props) {
     }
 
     return Array.from(deduped.values()).slice(0, 12);
-  }, [currentToken, tables, columnsByTable]);
+  }, [currentToken, visibleTables, columnsByTable]);
 
   useEffect(() => {
     setSelectedSuggestion(0);
@@ -398,6 +421,16 @@ export default function SqlWorkbench({ connection }: Props) {
     });
   }
 
+  function isLineProtocol(text: string) {
+    const trimmed = text.trim();
+    if (!trimmed || trimmed.startsWith("--") || trimmed.startsWith("//")) return false;
+    // Heuristic: line protocol has measurement+space+field, and not a typical SQL verb
+    if (/^\s*(SELECT|SHOW|CREATE|ALTER|DROP|DELETE|INSERT|UPDATE|WITH)\b/i.test(trimmed)) {
+      return false;
+    }
+    return /^[a-zA-Z0-9_.,=\\/"' -]+ [a-zA-Z0-9_]+=[^\s]+/.test(trimmed.split("\n")[0]);
+  }
+
   async function runQuery() {
     if (!selectedDb) {
       setError(t("workbench.selectDb"));
@@ -417,6 +450,25 @@ export default function SqlWorkbench({ connection }: Props) {
     const started = performance.now();
 
     try {
+      if (isLineProtocol(query)) {
+        const raw = await influxApi.writeLineProtocol(connection, selectedDb, query);
+        setResult({
+          columns: ["status"],
+          rows: [{ status: raw || "Write successful" }],
+          raw: raw || "Write successful",
+          durationMs: performance.now() - started
+        });
+        return;
+      }
+
+      if (/^\s*(INSERT|UPDATE|DELETE|MERGE)\b/i.test(query)) {
+        throw new Error(
+          "InfluxDB 3 Core does not support SQL DML (INSERT/UPDATE/DELETE) via /api/v3/query_sql. " +
+          "Use line protocol with POST /api/v3/write_lp instead (WRITE LP template button), " +
+          "or check the Debug panel for request/response details."
+        );
+      }
+
       const raw = await influxApi.query(connection, selectedDb, query);
       const rows = parseJsonLines(raw);
       const columns = Array.from(
@@ -579,67 +631,86 @@ export default function SqlWorkbench({ connection }: Props) {
           </p>
 
           <div className="query-templates">
-            <select
-              value={selectedTable}
-              onChange={event => setSelectedTable(event.target.value)}
-              disabled={!selectedDb || tables.length === 0}
-              title="Table used by template buttons"
-            >
-              {tables.length === 0 ? (
-                <option value="">{t("workbench.noTable")}</option>
-              ) : (
-                tables.map(table => (
-                  <option key={table} value={table}>
-                    {table}
-                  </option>
-                ))
-              )}
-            </select>
+            <div className="query-templates-row">
 
-            <button
-              type="button"
-              className="small-button"
-              onClick={insertSelectAll}
-              disabled={!selectedTable}
-            >
-              SELECT *
-            </button>
+                <label className="panel-toggle">
+                    <AppSwitch
+                        checked={showSystemTables}
+                        onChange={setShowSystemTables}
+                        aria-label="Show system tables"
+                    />
+                    System
+                </label>
 
-            <button
-              type="button"
-              className="small-button"
-              onClick={insertSelectColumns}
-              disabled={!selectedTable}
-            >
-              SELECT cols
-            </button>
+              <select
+                value={selectedTable}
+                onChange={event => setSelectedTable(event.target.value)}
+                disabled={!selectedDb || visibleTables.length === 0}
+                title="Table used by template buttons"
+              >
+                {visibleTables.length === 0 ? (
+                  <option value="">{t("workbench.noTable")}</option>
+                ) : (
+                  visibleTables.map(table => (
+                    <option key={table} value={table}>
+                      {table}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
 
-            <button
-              type="button"
-              className="small-button"
-              onClick={insertInsertInto}
-              disabled={!selectedTable}
-            >
-              INSERT
-            </button>
+            <div className="query-templates-divider" />
 
-            <button
-              type="button"
-              className="small-button"
-              onClick={insertUpdate}
-              disabled={!selectedTable}
-            >
-              UPDATE
-            </button>
+            <div className="query-templates-row">
+              <button
+                type="button"
+                className="small-button"
+                onClick={insertSelectAll}
+                disabled={!selectedTable}
+              >
+                SELECT *
+              </button>
 
-            <button
-              type="button"
-              className="small-button"
-              onClick={insertDelete}
-              disabled={!selectedTable}
-            >
-              DELETE
-            </button>
+              <button
+                type="button"
+                className="small-button"
+                onClick={insertSelectColumns}
+                disabled={!selectedTable}
+              >
+                SELECT cols
+              </button>
+
+              <button
+                type="button"
+                className="small-button"
+                onClick={insertWriteLp}
+                disabled={!selectedTable}
+                title="InfluxDB 3 Core write (line protocol)"
+              >
+                WRITE LP
+              </button>
+
+              <button
+                type="button"
+                className="small-button"
+                onClick={insertUpdate}
+                disabled={!selectedTable}
+                title="Not supported via query_sql; shows guidance"
+              >
+                UPDATE
+              </button>
+
+              <button
+                type="button"
+                className="small-button"
+                onClick={insertDelete}
+                disabled={!selectedTable}
+                title="Not supported via query_sql; shows guidance"
+              >
+                DELETE
+              </button>
+            </div>
           </div>
         </div>
 
