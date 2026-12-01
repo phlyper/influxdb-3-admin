@@ -56,6 +56,7 @@ export default function ConnectionManager({
       id: editing?.id,
       name: connectionName(),
       url: draft.url,
+      package_type: draft.package_type,
       connection_type: "direct",
       token: draft.token
     });
@@ -71,6 +72,7 @@ export default function ConnectionManager({
       id: editing?.id,
       name: connectionName(),
       url: draft.url,
+      package_type: draft.package_type,
       connection_type: "direct",
       token: token || undefined
     });
@@ -86,6 +88,7 @@ export default function ConnectionManager({
       id: draft.tunnel_id,
       name: connectionName(),
       url: draft.url,
+      package_type: draft.package_type,
       connection_type: "ssh",
       token: draft.token,
       ssh_profile: draft.ssh_profile,
@@ -105,6 +108,7 @@ export default function ConnectionManager({
       id: draft.tunnel_id,
       name: connectionName(),
       url: draft.url,
+      package_type: draft.package_type,
       connection_type: "ssh",
       token: token || undefined,
       ssh_profile: draft.ssh_profile,

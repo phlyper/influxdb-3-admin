@@ -26,6 +26,41 @@ impl ConnectionType {
     }
 }
 
+/// InfluxDB distribution targeted by a connection profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PackageType {
+    Core,
+    Enterprise,
+    Cloud,
+}
+
+impl Default for PackageType {
+    fn default() -> Self {
+        Self::Core
+    }
+}
+
+impl PackageType {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Core => "core",
+            Self::Enterprise => "enterprise",
+            Self::Cloud => "cloud",
+        }
+    }
+
+    /// Unknown or missing values fall back to Core so profiles created
+    /// before this field existed remain readable.
+    pub fn from_database(value: Option<&str>) -> Self {
+        match value.unwrap_or("core") {
+            "enterprise" => Self::Enterprise,
+            "cloud" => Self::Cloud,
+            _ => Self::Core,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SshProfile {
     pub ssh_host: String,
@@ -48,6 +83,7 @@ pub struct ConnectionProfile {
     pub name: String,
     pub url: String,
     pub connection_type: ConnectionType,
+    pub package_type: PackageType,
     pub ssh_profile: Option<SshProfile>,
     pub has_token: bool,
     pub created_at: String,
@@ -60,6 +96,8 @@ pub struct SaveConnectionInput {
     pub name: String,
     pub url: String,
     pub connection_type: ConnectionType,
+    #[serde(default)]
+    pub package_type: PackageType,
     pub token: Option<String>,
     pub ssh_profile: Option<SshProfile>,
     // Transient SSH password. Stored in the credential store, never

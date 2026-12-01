@@ -7,7 +7,7 @@ use sqlx::{
 };
 
 use crate::models::{
-    connection::{ConnectionProfile, ConnectionType, SaveConnectionInput, SshProfile},
+    connection::{ConnectionProfile, ConnectionType, PackageType, SaveConnectionInput, SshProfile},
     ssh::SshAuthMethod,
 };
 
@@ -17,6 +17,7 @@ const PROFILE_QUERY: &str = r#"
         c.name,
         c.url,
         c.connection_type,
+        c.package_type,
         c.credential_reference,
         c.has_token,
         c.created_at,
@@ -68,6 +69,14 @@ impl AppDatabase {
             .await?;
         ensure_column(&pool, "ssh_profiles", "has_password", "INTEGER NOT NULL DEFAULT 0")
             .await?;
+        // Profiles created before package types existed default to Core.
+        ensure_column(
+            &pool,
+            "connections",
+            "package_type",
+            "TEXT NOT NULL DEFAULT 'core'",
+        )
+        .await?;
 
         Ok(Self { pool })
     }
@@ -130,16 +139,18 @@ impl AppDatabase {
                 name,
                 url,
                 connection_type,
+                package_type,
                 credential_reference,
                 has_token,
                 created_at,
                 updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
                 url = excluded.url,
                 connection_type = excluded.connection_type,
+                package_type = excluded.package_type,
                 credential_reference = excluded.credential_reference,
                 has_token = CASE
                     WHEN excluded.has_token = 1 THEN 1
@@ -152,6 +163,7 @@ impl AppDatabase {
         .bind(input.name.trim())
         .bind(input.url.trim())
         .bind(input.connection_type.as_str())
+        .bind(input.package_type.as_str())
         .bind(&credential_reference)
         .bind(if token_provided { 1_i64 } else { 0_i64 })
         .bind(&created_at)
@@ -303,6 +315,7 @@ mod tests {
             name: "Local InfluxDB".into(),
             url: "http://127.0.0.1:8181".into(),
             connection_type: ConnectionType::Direct,
+            package_type: PackageType::Core,
             token: None,
             ssh_profile: None,
             ssh_password: None,
@@ -321,11 +334,13 @@ mod tests {
 
         assert_eq!(created.name, "Local InfluxDB");
         assert_eq!(created.connection_type, ConnectionType::Direct);
+        assert_eq!(created.package_type, PackageType::Core);
         assert!(created.ssh_profile.is_none());
         assert!(!created.has_token);
 
         let mut ssh_input = direct_input();
         ssh_input.connection_type = ConnectionType::Ssh;
+        ssh_input.package_type = PackageType::Enterprise;
         ssh_input.ssh_profile = Some(SshProfile {
             ssh_host: "example.test".into(),
             ssh_port: 22,
@@ -344,6 +359,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(updated.connection_type, ConnectionType::Ssh);
+        assert_eq!(updated.package_type, PackageType::Enterprise);
         assert!(updated.ssh_profile.is_some());
         assert!(updated.has_token);
 
@@ -466,6 +482,7 @@ mod tests {
 
 fn row_to_profile(row: &SqliteRow) -> Result<ConnectionProfile, String> {
     let connection_type: String = row.try_get("connection_type").map_err(database_error)?;
+    let package_type: Option<String> = row.try_get("package_type").map_err(database_error)?;
     let has_token: i64 = row.try_get("has_token").map_err(database_error)?;
     let ssh_host: Option<String> = row.try_get("ssh_host").map_err(database_error)?;
 
@@ -499,6 +516,7 @@ fn row_to_profile(row: &SqliteRow) -> Result<ConnectionProfile, String> {
         name: row.try_get("name").map_err(database_error)?,
         url: row.try_get("url").map_err(database_error)?,
         connection_type: ConnectionType::from_database(&connection_type)?,
+        package_type: PackageType::from_database(package_type.as_deref()),
         ssh_profile,
         has_token: has_token != 0,
         created_at: row.try_get("created_at").map_err(database_error)?,
