@@ -6,10 +6,12 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Terminal,
   Trash2
 } from "lucide-react";
 
 import { influxApi, Connection } from "../../services/tauri";
+import { useSqlWorkbenchStore } from "../../stores/sqlWorkbench";
 import type {
   ColumnInfo,
   CreateTableInput,
@@ -23,9 +25,11 @@ import TableStructureModal from "./TableStructureModal";
 
 interface Props {
   connection: Connection;
+  onOpenWorkbench?: () => void;
 }
 
-export default function DatabaseExplorer({ connection }: Props) {
+export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props) {
+  const openInWorkbench = useSqlWorkbenchStore(state => state.openInWorkbench);
   const [databases, setDatabases] = useState<string[]>([]);
   const [selectedDatabase, setSelectedDatabase] = useState<string | null>(null);
 
@@ -277,6 +281,43 @@ export default function DatabaseExplorer({ connection }: Props) {
     }
   }
 
+  async function deleteTable(table: TableInfo) {
+    if (!selectedDatabase || busyAction) {
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Delete table "${table.name}" from "${selectedDatabase}"? This cannot be undone.`
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setBusyAction(true);
+    setError("");
+
+    try {
+      await influxApi.deleteTable(connection, selectedDatabase, table.name);
+      await loadTables(selectedDatabase);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  function openDatabaseInWorkbench(database: string) {
+    openInWorkbench(connection.id, database);
+    onOpenWorkbench?.();
+  }
+
+  function openTableInWorkbench(table: TableInfo) {
+    if (!selectedDatabase) return;
+    openInWorkbench(connection.id, selectedDatabase, table.name);
+    onOpenWorkbench?.();
+  }
+
   const canDeleteDatabase =
     Boolean(selectedDatabase) &&
     selectedDatabase !== "_internal" &&
@@ -359,16 +400,28 @@ export default function DatabaseExplorer({ connection }: Props) {
               <div className="explorer-empty">No databases found.</div>
             ) : (
               databases.map(database => (
-                <button
+                <div
                   key={database}
-                  className={`database-item ${
+                  className={`database-item-row ${
                     selectedDatabase === database ? "active" : ""
                   }`}
-                  onClick={() => setSelectedDatabase(database)}
                 >
-                  <Database size={14} />
-                  <span>{database}</span>
-                </button>
+                  <button
+                    className="database-item-main"
+                    onClick={() => setSelectedDatabase(database)}
+                  >
+                    <Database size={14} />
+                    <span>{database}</span>
+                  </button>
+
+                  <button
+                    className="icon-button tiny-icon-button"
+                    onClick={() => openDatabaseInWorkbench(database)}
+                    title={`Open ${database} in SQL Workbench`}
+                  >
+                    <Terminal size={13} />
+                  </button>
+                </div>
               ))
             )}
           </div>
@@ -434,6 +487,9 @@ export default function DatabaseExplorer({ connection }: Props) {
                 : "Select a database first."
             }
             onSelect={setSelectedTable}
+            onOpenSql={openTableInWorkbench}
+            onDelete={table => void deleteTable(table)}
+            disabled={busyAction}
           />
         </div>
 

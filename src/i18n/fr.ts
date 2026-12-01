@@ -13,6 +13,8 @@ const fr: Record<keyof typeof en, string> = {
   "sidebar.monitoring": "Supervision",
   "sidebar.sql": "Atelier SQL",
   "sidebar.settings": "Paramètres",
+  "sidebar.collapse": "Réduire la barre latérale",
+  "sidebar.expand": "Étendre la barre latérale",
 
   "header.dashboard": "Tableau de bord",
   "header.adminSubtitle": "Administration InfluxDB 3 Core",

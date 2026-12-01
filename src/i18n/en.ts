@@ -11,6 +11,8 @@ const en = {
   "sidebar.monitoring": "Monitoring",
   "sidebar.sql": "SQL Workbench",
   "sidebar.settings": "Settings",
+  "sidebar.collapse": "Collapse sidebar",
+  "sidebar.expand": "Expand sidebar",
 
   "header.dashboard": "Dashboard",
   "header.adminSubtitle": "InfluxDB 3 Core Administration",

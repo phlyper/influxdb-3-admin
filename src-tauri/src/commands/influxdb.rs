@@ -162,6 +162,25 @@ pub async fn update_table(
 }
 
 #[tauri::command]
+pub async fn delete_table(
+    url: String,
+    token: String,
+    database: String,
+    table: String
+) -> Result<String, String> {
+    if database.trim().is_empty() {
+        return Err("Database name is required".into());
+    }
+
+    if table.trim().is_empty() {
+        return Err("Table name is required".into());
+    }
+
+    let client = InfluxClient::new(url, token);
+    client.delete_table(database, table).await
+}
+
+#[tauri::command]
 pub async fn execute_sql(
     url: String,
     token: String,

@@ -84,6 +84,18 @@ export const influxApi = {
       input
     }),
 
+  deleteTable: (
+    connection: Connection,
+    database: string,
+    table: string
+  ) =>
+    invoke<string>("delete_table", {
+      url: connection.url,
+      token: connection.token,
+      database,
+      table
+    }),
+
   query: (
     connection: Connection,
     database: string,

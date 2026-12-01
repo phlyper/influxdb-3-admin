@@ -188,6 +188,21 @@ impl InfluxClient {
         ).await
     }
 
+    /// Deletes a table via the v3 configure API.
+    pub async fn delete_table(
+        &self,
+        database: String,
+        table: String
+    ) -> Result<String, String> {
+        let path = format!(
+            "/api/v3/configure/table?db={}&table={}",
+            url::form_urlencoded::byte_serialize(database.as_bytes()).collect::<String>(),
+            url::form_urlencoded::byte_serialize(table.as_bytes()).collect::<String>()
+        );
+
+        self.request(Method::DELETE, &path, None).await
+    }
+
     pub async fn query_sql(
         &self,
         database: String,

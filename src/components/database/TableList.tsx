@@ -1,4 +1,4 @@
-import { Table2 } from "lucide-react";
+import { Table2, Terminal, Trash2 } from "lucide-react";
 
 import type { TableInfo } from "../../types/explorer";
 
@@ -8,6 +8,9 @@ interface Props {
   loading: boolean;
   emptyMessage: string;
   onSelect: (table: TableInfo) => void;
+  onOpenSql: (table: TableInfo) => void;
+  onDelete: (table: TableInfo) => void;
+  disabled?: boolean;
 }
 
 export default function TableList({
@@ -15,7 +18,10 @@ export default function TableList({
   selected,
   loading,
   emptyMessage,
-  onSelect
+  onSelect,
+  onOpenSql,
+  onDelete,
+  disabled = false
 }: Props) {
   if (loading) {
     return <div className="explorer-empty">Loading tables...</div>;
@@ -33,19 +39,43 @@ export default function TableList({
           selected?.schema === table.schema;
 
         return (
-          <button
+          <div
             key={`${table.schema}.${table.name}`}
-            className={`table-item ${active ? "active" : ""}`}
-            onClick={() => onSelect(table)}
+            className={`table-item-row ${active ? "active" : ""}`}
           >
-            <Table2 size={15} />
+            <button
+              className="table-item-main"
+              onClick={() => onSelect(table)}
+            >
+              <Table2 size={15} />
 
-            <span className="table-name">{table.name}</span>
+              <span className="table-name">{table.name}</span>
 
-            {table.schema !== "iox" && (
-              <span className="schema-badge">{table.schema}</span>
-            )}
-          </button>
+              {table.schema !== "iox" && (
+                <span className="schema-badge">{table.schema}</span>
+              )}
+            </button>
+
+            <div className="table-item-actions">
+              <button
+                className="icon-button tiny-icon-button"
+                onClick={() => onOpenSql(table)}
+                title={`Open ${table.name} in SQL Workbench`}
+                disabled={disabled}
+              >
+                <Terminal size={13} />
+              </button>
+
+              <button
+                className="icon-button tiny-icon-button danger-icon-button"
+                onClick={() => onDelete(table)}
+                title={`Delete table ${table.name}`}
+                disabled={disabled}
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+          </div>
         );
       })}
     </div>
