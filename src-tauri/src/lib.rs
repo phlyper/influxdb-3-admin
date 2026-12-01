@@ -45,6 +45,8 @@ pub fn try_run_as_askpass() -> bool {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Native file dialogs (export destination)
+        .plugin(tauri_plugin_dialog::init())
         // SSH Tunnel Manager
         .manage(TunnelManager::default())
         // Application metadata database
@@ -75,6 +77,7 @@ pub fn run() {
             commands::influxdb::write_line_protocol,
             commands::influxdb::list_tables,
             commands::influxdb::get_table_columns,
+            commands::influxdb::export_table,
             // Connections
             commands::connections::list_connection_profiles,
             commands::connections::save_connection_profile,

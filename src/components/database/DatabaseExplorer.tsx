@@ -23,6 +23,7 @@ import CreateTableForm from "./CreateTableForm";
 import TableList from "./TableList";
 import SchemaViewer from "./SchemaViewer";
 import TableStructureModal from "./TableStructureModal";
+import ExportTableModal from "./ExportTableModal";
 import AppSwitch from "../ui/AppSwitch";
 
 interface Props {
@@ -50,6 +51,7 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
   const [showSystemTables, setShowSystemTablesState] = useState(storedShowSystem ?? false);
   const [showCreateTable, setShowCreateTable] = useState(false);
   const [showStructureModal, setShowStructureModal] = useState(false);
+  const [exportTable, setExportTable] = useState<TableInfo | null>(null);
 
   function setSelectedDatabase(db: string | null) {
     setSelectedDatabaseState(db);
@@ -172,6 +174,7 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
   useEffect(() => {
     setShowCreateTable(false);
     setShowStructureModal(false);
+    setExportTable(null);
   }, [selectedDatabase]);
 
   useEffect(() => {
@@ -525,6 +528,7 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
             }
             onSelect={setSelectedTable}
             onOpenSql={openTableInWorkbench}
+            onExport={setExportTable}
             onDelete={table => void deleteTable(table)}
             disabled={busyAction}
           />
@@ -566,6 +570,16 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
           busy={busyAction}
           onClose={() => setShowStructureModal(false)}
           onUpdate={updateTable}
+        />
+      )}
+
+      {exportTable && selectedDatabase && (
+        <ExportTableModal
+          key={`${selectedDatabase}.${exportTable.schema}.${exportTable.name}`}
+          connection={connection}
+          database={selectedDatabase}
+          table={exportTable}
+          onClose={() => setExportTable(null)}
         />
       )}
     </section>

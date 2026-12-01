@@ -1,9 +1,15 @@
+use std::path::PathBuf;
+
 use crate::{
     influxdb::client::InfluxClient,
+    influxdb::export::{
+        build_select_sql, serialize_rows, ExportFormat, ExportOptions,
+    },
     models::explorer::{
         ColumnInfo, CreateTableInput, TableFieldInput, TableInfo,
         UpdateTableInput,
     },
+    models::export::ExportResult,
     models::monitoring::ServerInfo,
 };
 
@@ -254,4 +260,65 @@ pub async fn get_table_columns(
 
     let client = InfluxClient::new(url, token);
     client.table_columns(database, schema, table).await
+}
+
+/// Exports a table to a file chosen by the user. Query building and
+/// serialization live in `influxdb::export`; this handler only validates
+/// inputs, runs the query and writes the resulting file.
+#[tauri::command]
+pub async fn export_table(
+    url: String,
+    token: String,
+    database: String,
+    schema: String,
+    table: String,
+    format: String,
+    columns: Vec<String>,
+    predicate: Option<String>,
+    limit: usize,
+    include_header: bool,
+    path: String,
+) -> Result<ExportResult, String> {
+    if database.trim().is_empty() {
+        return Err("Database name is required".into());
+    }
+
+    if path.trim().is_empty() {
+        return Err("Output path is required".into());
+    }
+
+    let format = ExportFormat::parse(&format)?;
+    let options = ExportOptions {
+        schema,
+        table,
+        columns,
+        predicate,
+        limit,
+        include_header,
+    };
+    let sql = build_select_sql(&options)?;
+
+    let client = InfluxClient::new(url, token);
+    let rows = client.query_rows(database, sql).await?;
+    let content = serialize_rows(&rows, &options.columns, format, options.include_header);
+
+    let destination = PathBuf::from(path);
+
+    if let Some(parent) = destination.parent() {
+        if !parent.as_os_str().is_empty() {
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|e| format!("Cannot create output directory: {e}"))?;
+        }
+    }
+
+    tokio::fs::write(&destination, content.as_bytes())
+        .await
+        .map_err(|e| format!("Cannot write export file: {e}"))?;
+
+    Ok(ExportResult {
+        path: destination.to_string_lossy().into_owned(),
+        rows: rows.len(),
+        bytes: content.len(),
+    })
 }

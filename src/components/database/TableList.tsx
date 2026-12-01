@@ -1,4 +1,4 @@
-import { Table2, Terminal, Trash2 } from "lucide-react";
+import { Download, Table2, Terminal, Trash2 } from "lucide-react";
 
 import type { TableInfo } from "../../types/explorer";
 
@@ -9,6 +9,7 @@ interface Props {
   emptyMessage: string;
   onSelect: (table: TableInfo) => void;
   onOpenSql: (table: TableInfo) => void;
+  onExport: (table: TableInfo) => void;
   onDelete: (table: TableInfo) => void;
   disabled?: boolean;
 }
@@ -20,6 +21,7 @@ export default function TableList({
   emptyMessage,
   onSelect,
   onOpenSql,
+  onExport,
   onDelete,
   disabled = false
 }: Props) {
@@ -64,6 +66,15 @@ export default function TableList({
                 disabled={disabled}
               >
                 <Terminal size={13} />
+              </button>
+
+              <button
+                className="icon-button tiny-icon-button"
+                onClick={() => onExport(table)}
+                title={`Export data from ${table.name}`}
+                disabled={disabled}
+              >
+                <Download size={13} />
               </button>
 
               <button

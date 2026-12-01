@@ -77,7 +77,27 @@ const en = {
   "workbench.emptyQuery": "SQL query is empty",
   "workbench.autocompleteHint": "Autocomplete: SQL keywords, table names, and table columns from the selected database. Use Tab/Enter to accept, Ctrl+Enter to run.",
   "workbench.runPrompt": "Run a query to see results.",
-  "workbench.success": "Query executed successfully."
+  "workbench.success": "Query executed successfully.",
+
+  "export.title": "Export table",
+  "export.format": "Output format",
+  "export.columns": "Columns to export",
+  "export.selectAll": "Select all",
+  "export.clearAll": "Clear",
+  "export.allColumns": "All columns",
+  "export.where": "Filter (WHERE predicate, optional)",
+  "export.wherePlaceholder": "time >= now() - INTERVAL '1 day'",
+  "export.limit": "Max rows",
+  "export.includeHeader": "Include header row (CSV/TSV)",
+  "export.destination": "Output location",
+  "export.browse": "Browse...",
+  "export.browseTitle": "Choose export destination",
+  "export.pathPlaceholder": "Choose or type a file path",
+  "export.run": "Export",
+  "export.success": "Export complete",
+  "export.hint": "Data is read with a read-only SELECT and written locally. The filter must be a single SQL condition.",
+  "export.columnsHint": "Leave all columns unchecked to export every column.",
+  "export.loadingColumns": "Loading columns..."
 } as const;
 
 export default en;

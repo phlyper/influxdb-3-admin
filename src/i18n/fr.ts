@@ -79,7 +79,27 @@ const fr: Record<keyof typeof en, string> = {
   "workbench.emptyQuery": "La requête SQL est vide",
   "workbench.autocompleteHint": "Autocomplétion : mots-clés SQL, noms de tables et colonnes de la base sélectionnée. Tab/Entrée pour accepter, Ctrl+Entrée pour exécuter.",
   "workbench.runPrompt": "Exécutez une requête pour voir les résultats.",
-  "workbench.success": "Requête exécutée avec succès."
+  "workbench.success": "Requête exécutée avec succès.",
+
+  "export.title": "Exporter la table",
+  "export.format": "Format de sortie",
+  "export.columns": "Colonnes à exporter",
+  "export.selectAll": "Tout sélectionner",
+  "export.clearAll": "Tout désélectionner",
+  "export.allColumns": "Toutes les colonnes",
+  "export.where": "Filtre (prédicat WHERE, optionnel)",
+  "export.wherePlaceholder": "time >= now() - INTERVAL '1 day'",
+  "export.limit": "Nombre max de lignes",
+  "export.includeHeader": "Inclure la ligne d'en-tête (CSV/TSV)",
+  "export.destination": "Emplacement de sortie",
+  "export.browse": "Parcourir...",
+  "export.browseTitle": "Choisir le fichier de destination",
+  "export.pathPlaceholder": "Choisir ou saisir un chemin de fichier",
+  "export.run": "Exporter",
+  "export.success": "Export terminé",
+  "export.hint": "Les données sont lues via un SELECT en lecture seule puis écrites localement. Le filtre doit être une condition SQL unique.",
+  "export.columnsHint": "Laissez toutes les colonnes décochées pour exporter toutes les colonnes.",
+  "export.loadingColumns": "Chargement des colonnes..."
 };
 
 export default fr;

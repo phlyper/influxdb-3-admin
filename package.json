@@ -20,6 +20,7 @@
     "@radix-ui/themes": "^3.3.0",
     "@rc-component/switch": "^1.0.3",
     "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
     "i18next": "^27",
     "lucide-react": "^0.468",
     "react": "^19",

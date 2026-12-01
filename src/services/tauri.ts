@@ -80,6 +80,26 @@ export interface Connection {
   token: string;
 }
 
+export type ExportFormat = "csv" | "tsv" | "json" | "jsonl";
+
+export interface ExportTableInput {
+  database: string;
+  schema: string;
+  table: string;
+  format: ExportFormat;
+  columns: string[];
+  predicate?: string;
+  limit: number;
+  includeHeader: boolean;
+  path: string;
+}
+
+export interface ExportResult {
+  path: string;
+  rows: number;
+  bytes: number;
+}
+
 export const influxApi = {
   test: (connection: Connection) =>
     tracedInvoke<string>("test_connection", {
@@ -196,7 +216,28 @@ export const influxApi = {
       database,
       schema,
       table
-    }, "get_table_columns")
+    }, "get_table_columns"),
+
+  exportTable: (connection: Connection, input: ExportTableInput) =>
+    tracedInvoke<ExportResult>(
+      "export_table",
+      {
+        url: connection.url,
+        token: connection.token,
+        database: input.database,
+        schema: input.schema,
+        table: input.table,
+        format: input.format,
+        columns: input.columns,
+        predicate: input.predicate,
+        limit: input.limit,
+        include_header: input.includeHeader,
+        path: input.path
+      },
+      "export_table",
+      "sql",
+      `EXPORT ${input.format.toUpperCase()} ${input.database}.${input.table}\ncolumns=${input.columns.join(", ") || "*"}\nwhere=${input.predicate || "(none)"}\nlimit=${input.limit}\npath=${input.path}`
+    )
 };
 
 export const connectionApi = {
