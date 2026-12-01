@@ -5,7 +5,7 @@
 **Plateformes :** Windows, Linux (Debian/Ubuntu, Fedora/RHEL, AppImage), macOS (bundle `dmg`)  
 **Identifiant :** `io.influxadmin.desktop`
 
-![Logo InfluxAdmin](influxadmin-logo.svg)
+<p style="text-align: center">![Logo InfluxAdmin](influxadmin-logo.svg)</p>
 
 ---
 
@@ -21,7 +21,7 @@ L’application ne possède pas de serveur backend distant : toutes les communic
 - Utilisateurs devant administrer plusieurs instances (locales, distantes, derrière SSH).
 - Personnes souhaitant un outil de requêtage et de diagnostic sans passer par la ligne de commande.
 
-![InfluxAdmin](influxadmin-product.svg)
+<p style="text-align: center">![InfluxAdmin](influxadmin-product.svg)</p>
 
 ---
 
