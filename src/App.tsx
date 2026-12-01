@@ -20,6 +20,7 @@ import {
 import ConnectionManager from "./components/connections/ConnectionManager";
 import DatabaseExplorer from "./components/database/DatabaseExplorer";
 import MonitoringDashboard from "./components/monitoring/MonitoringDashboard";
+import SqlWorkbench from "./components/query/SqlWorkbench";
 import { connectionApi, influxApi } from "./services/tauri";
 import { sshApi } from "./services/ssh";
 import type {
@@ -33,7 +34,7 @@ interface Session {
   url: string;
 }
 
-type MainView = "dashboard" | "explorer" | "monitoring";
+type MainView = "dashboard" | "explorer" | "monitoring" | "sql";
 
 function profileSettingsChanged(
   session: Session,
@@ -463,7 +464,11 @@ export default function App() {
             Monitoring
           </button>
 
-          <button disabled title="Coming soon">
+          <button
+            onClick={() => setView("sql")}
+            disabled={!activeSession}
+            className={view === "sql" ? "active" : ""}
+          >
             <Terminal size={17} />
             SQL Workbench
           </button>
@@ -527,6 +532,14 @@ export default function App() {
                 >
                   <Activity size={15} />
                   Monitoring
+                </button>
+
+                <button
+                  className={view === "sql" ? "active" : ""}
+                  onClick={() => setView("sql")}
+                >
+                  <Terminal size={15} />
+                  SQL
                 </button>
 
               </div>
@@ -632,11 +645,14 @@ export default function App() {
                 <p>Explore databases, tables and schemas</p>
               </button>
 
-              <div className="dashboard-card">
+              <button
+                className="dashboard-card dashboard-card-button"
+                onClick={() => setView("sql")}
+              >
                 <Terminal size={25} />
                 <h3>SQL Workbench</h3>
-                <p>Coming soon</p>
-              </div>
+                <p>Run SQL queries with autocomplete and results grid</p>
+              </button>
 
               <button
                 className="dashboard-card dashboard-card-button"
@@ -684,6 +700,24 @@ export default function App() {
           view === "monitoring" && (
 
           <MonitoringDashboard
+            key={`${activeSession.profile.id}-${activeSession.url}`}
+            connection={{
+              id: activeSession.profile.id,
+              name: activeSession.profile.name,
+              url: activeSession.url,
+              token: activeSession.token
+            }}
+          />
+
+        )}
+
+        {/* SQL WORKBENCH */}
+
+        {!showConnectionManager &&
+          activeSession &&
+          view === "sql" && (
+
+          <SqlWorkbench
             key={`${activeSession.profile.id}-${activeSession.url}`}
             connection={{
               id: activeSession.profile.id,

@@ -1221,6 +1221,197 @@ button {
   font-size: 11px;
 }
 
+.sql-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 30px;
+}
+
+.workbench-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workbench-controls select {
+  min-width: 180px;
+  padding: 10px 11px;
+  border: 1px solid #3a4454;
+  border-radius: 7px;
+  background: #222936;
+  color: #cbd5e1;
+  font-size: 12px;
+  outline: none;
+}
+
+.workbench-controls select:focus {
+  border-color: #2dd4bf;
+}
+
+.workbench-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.sql-editor-wrap {
+  position: relative;
+}
+
+.sql-editor {
+  width: 100%;
+  min-height: 280px;
+  padding: 14px;
+  border: 1px solid #343d4d;
+  border-radius: 8px;
+  background: #11151d;
+  color: #e5e7eb;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
+
+.sql-editor:focus {
+  border-color: #2dd4bf;
+}
+
+.sql-suggestions {
+  position: absolute;
+  z-index: 5;
+  left: 14px;
+  bottom: 14px;
+  width: min(320px, calc(100% - 28px));
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid #303746;
+  border-radius: 8px;
+  background: #171c26;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.sql-suggestions button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12px;
+  text-align: left;
+}
+
+.sql-suggestions button:hover,
+.sql-suggestions button.active {
+  background: #123b49;
+  color: #5eead4;
+}
+
+.sql-suggestions small {
+  color: #8590a2;
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.sql-suggestions button.active small,
+.sql-suggestions button:hover small {
+  color: #99f6e4;
+}
+
+.query-templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.query-templates select {
+  min-width: 170px;
+  padding: 6px 8px;
+  border: 1px solid #3a4454;
+  border-radius: 6px;
+  background: #222936;
+  color: #cbd5e1;
+  font-size: 12px;
+  outline: none;
+}
+
+.query-templates select:focus {
+  border-color: #2dd4bf;
+}
+
+.workbench-result-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8590a2;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.workbench-table-wrap {
+  max-height: 58vh;
+  overflow: auto;
+}
+
+.workbench-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.workbench-table th {
+  position: sticky;
+  top: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid #303746;
+  background: #171c26;
+  color: #8590a2;
+  font-size: 11px;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.workbench-table td {
+  max-width: 360px;
+  padding: 7px 10px;
+  border-bottom: 1px solid #222936;
+  color: #cbd5e1;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.workbench-table tr:last-child td {
+  border-bottom: none;
+}
+
+.workbench-raw {
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 7px;
+  background: #11151d;
+  color: #aab3c2;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+  .workbench-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 1200px) {
   .monitor-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
