@@ -3,14 +3,18 @@ import type { KeyboardEvent } from "react";
 import {
   AlertCircle,
   Clock3,
+  Columns3,
   Loader2,
   Play,
+  Rows3,
   Terminal
 } from "lucide-react";
 
 import { influxApi } from "../../services/tauri";
 import type { Connection } from "../../services/tauri";
 import { useSqlWorkbenchStore } from "../../stores/sqlWorkbench";
+import { useSettingsStore } from "../../stores/settings";
+import type { HeaderCase } from "../../stores/settings";
 import { useI18n } from "../../i18n";
 import type { TableInfo } from "../../types/explorer";
 import AppSwitch from "../ui/AppSwitch";
@@ -148,6 +152,12 @@ export default function SqlWorkbench({ connection }: Props) {
   const setShowSystemTables = useSqlWorkbenchStore(
     state => state.setShowSystemTables
   );
+  const workbenchLayout = useSettingsStore(state => state.workbenchLayout);
+  const setWorkbenchLayout = useSettingsStore(
+    state => state.setWorkbenchLayout
+  );
+  const headerCase = useSettingsStore(state => state.headerCase);
+  const setHeaderCase = useSettingsStore(state => state.setHeaderCase);
 
   const [databases, setDatabases] = useState<string[]>([]);
   const [selectedDb, setSelectedDbState] = useState(storedDb ?? "");
@@ -304,14 +314,14 @@ export default function SqlWorkbench({ connection }: Props) {
 
   function insertSelectAll() {
     if (!selectedTable) return;
-    fillEditor(`SELECT *\nFROM ${selectedTable}\nLIMIT 100;`);
+    fillEditor(`SELECT *\nFROM ${selectedTable}\nWHERE time >= now() - 1d\nORDER BY time DESC\nLIMIT 100;`);
   }
 
   function insertSelectColumns() {
     if (!selectedTable) return;
     const columns = selectedColumns.length > 0 ? selectedColumns : ["col1", "col2", "col3"];
     const list = columns.join(",\n  ");
-    fillEditor(`SELECT\n  ${list}\nFROM ${selectedTable}\nLIMIT 100;`);
+    fillEditor(`SELECT\n  ${list}\nFROM ${selectedTable}\nWHERE time >= now() - 1d\nORDER BY time DESC\nLIMIT 100;`);
   }
 
   function insertWriteLp() {
@@ -322,7 +332,9 @@ export default function SqlWorkbench({ connection }: Props) {
     const tagPart = tags.map(t => `${t}=value`).join(",");
     const fieldPart = (fields.length > 0 ? fields : ["field1"]).map(f => `${f}=0`).join(",");
     // InfluxDB 3 Core line protocol: measurement,tag=value field=value [timestamp]
-    fillEditor(`${selectedTable}${tagPart ? "," + tagPart : ""} ${fieldPart}`);
+      fillEditor(`${selectedTable}${tagPart ? "," + tagPart : ""} ${fieldPart}`);
+
+      // mesures,box_id=1,device_id=1,indicator_id=67,mesure_brut_id=36696,point_id=167,site_id=1 valeur1=65.5,valeur2=40.8420,valeur3=80.1020 1796134581
   }
 
   function insertDelete() {
@@ -535,6 +547,30 @@ export default function SqlWorkbench({ connection }: Props) {
         </div>
 
         <div className="workbench-controls">
+          <div className="layout-controls" role="group" aria-label={t("workbench.layout")}>
+            <button
+              type="button"
+              className={`layout-button ${workbenchLayout === "vertical" ? "active" : ""}`}
+              onClick={() => setWorkbenchLayout("vertical")}
+              title={t("workbench.layoutVertical")}
+              aria-label={t("workbench.layoutVertical")}
+              aria-pressed={workbenchLayout === "vertical"}
+            >
+              <Rows3 size={15} />
+            </button>
+
+            <button
+              type="button"
+              className={`layout-button ${workbenchLayout === "horizontal" ? "active" : ""}`}
+              onClick={() => setWorkbenchLayout("horizontal")}
+              title={t("workbench.layoutHorizontal")}
+              aria-label={t("workbench.layoutHorizontal")}
+              aria-pressed={workbenchLayout === "horizontal"}
+            >
+              <Columns3 size={15} />
+            </button>
+          </div>
+
           <select
             value={selectedDb}
             onChange={event => setSelectedDb(event.target.value)}
@@ -574,7 +610,7 @@ export default function SqlWorkbench({ connection }: Props) {
         </div>
       )}
 
-      <div className="workbench-grid">
+      <div className={`workbench-grid layout-${workbenchLayout}`}>
         <div className="explorer-panel workbench-editor-panel">
           <div className="panel-title">
             <span>
@@ -717,12 +753,35 @@ export default function SqlWorkbench({ connection }: Props) {
         <div className="explorer-panel workbench-results-panel">
           <div className="panel-title">
             <span>{t("workbench.results")}</span>
-            {result && (
-              <span className="workbench-result-meta">
-                <Clock3 size={13} />
-                {result.durationMs.toFixed(0)} ms · {result.rows.length} rows
-              </span>
-            )}
+
+            <div className="panel-title-actions">
+              {result && (
+                <span className="workbench-result-meta">
+                  <Clock3 size={13} />
+                  {result.durationMs.toFixed(0)} ms · {result.rows.length} rows
+                </span>
+              )}
+
+              <select
+                className="table-case-select"
+                value={headerCase}
+                onChange={event =>
+                  setHeaderCase(event.target.value as HeaderCase)
+                }
+                title={t("workbench.headerCase")}
+                aria-label={t("workbench.headerCase")}
+              >
+                <option value="uppercase">
+                  {t("workbench.headerCaseUppercase")}
+                </option>
+                <option value="lowercase">
+                  {t("workbench.headerCaseLowercase")}
+                </option>
+                <option value="default">
+                  {t("workbench.headerCaseDefault")}
+                </option>
+              </select>
+            </div>
           </div>
 
           {!result ? (
@@ -733,7 +792,7 @@ export default function SqlWorkbench({ connection }: Props) {
             </pre>
           ) : (
             <div className="workbench-table-wrap">
-              <table className="workbench-table">
+              <table className={`workbench-table headers-${headerCase}`}>
                 <thead>
                   <tr>
                     {result.columns.map(column => (

@@ -14,7 +14,8 @@ import {
 import { connectionApi, influxApi } from "../../services/tauri";
 import type {
   ConnectionProfile,
-  DirectConnectionDraft
+  DirectConnectionDraft,
+  InfluxPackageType
 } from "../../types/connections";
 
 interface Props {
@@ -35,6 +36,9 @@ export default function ConnectionForm({
     profile?.url ?? "http://localhost:8181"
   );
   const [token, setToken] = useState("");
+  const [packageType, setPackageType] = useState<InfluxPackageType>(
+    profile?.package_type ?? "core"
+  );
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -91,7 +95,8 @@ export default function ConnectionForm({
 
       await onSaved({
         url: normalizedUrl,
-        token: token.trim()
+        token: token.trim(),
+        package_type: packageType
       });
 
       setSavedMessage(
@@ -134,7 +139,8 @@ export default function ConnectionForm({
       // Persist the profile and notify the parent component.
       await onConnected({
         url: normalizedUrl,
-        token: normalizedToken
+        token: normalizedToken,
+        package_type: packageType
       });
 
       setSuccess(true);
@@ -178,6 +184,29 @@ export default function ConnectionForm({
           onChange={(e) => setUrl(e.target.value)}
           placeholder="http://localhost:8181"
         />
+
+      </div>
+
+      {/* InfluxDB Package */}
+      <div className="form-group">
+
+        <label>
+          <Database size={15} />
+          InfluxDB Package
+        </label>
+
+        <select
+          value={packageType}
+          onChange={e => setPackageType(e.target.value as InfluxPackageType)}
+        >
+          <option value="core">Core</option>
+          <option value="enterprise">Enterprise</option>
+          <option value="cloud">Cloud</option>
+        </select>
+
+        <p className="form-hint">
+          Select the InfluxDB package used by this server.
+        </p>
 
       </div>
 

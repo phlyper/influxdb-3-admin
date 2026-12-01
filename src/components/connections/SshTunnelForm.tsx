@@ -4,6 +4,7 @@ import { sshApi, SshTunnelConfig } from "../../services/ssh";
 import { connectionApi, influxApi } from "../../services/tauri";
 import type {
   ConnectionProfile,
+  InfluxPackageType,
   SshAuthMethod,
   SshConnectionDraft
 } from "../../types/connections";
@@ -52,6 +53,9 @@ export default function SshTunnelForm({
   });
 
   const [token, setToken] = useState("");
+  const [packageType, setPackageType] = useState<InfluxPackageType>(
+    profile?.package_type ?? "core"
+  );
   const [sshPassword, setSshPassword] = useState("");
   const [status, setStatus] = useState("Disconnected");
   const [error, setError] = useState("");
@@ -126,6 +130,7 @@ export default function SshTunnelForm({
       await onSaved({
         url: `http://127.0.0.1:${config.local_port}`,
         token: token.trim(),
+        package_type: packageType,
         tunnel_id: config.id,
         ssh_profile: sshProfile(),
         ssh_password: sshPassword.trim() || undefined
@@ -210,6 +215,7 @@ export default function SshTunnelForm({
       await onConnected({
         url: tunnel.local_url,
         token: normalizedToken,
+        package_type: packageType,
         tunnel_id: config.id,
         ssh_profile: sshProfile(),
         ssh_password: sshPassword.trim() || undefined
@@ -336,6 +342,21 @@ export default function SshTunnelForm({
         <Server size={17} />
         InfluxDB Destination
       </h3>
+
+      <label>InfluxDB Package</label>
+      <select
+        className="auth-method"
+        value={packageType}
+        onChange={e => setPackageType(e.target.value as InfluxPackageType)}
+      >
+        <option value="core">Core</option>
+        <option value="enterprise">Enterprise</option>
+        <option value="cloud">Cloud</option>
+      </select>
+
+      <p className="form-hint">
+        Select the InfluxDB package used by this server.
+      </p>
 
       <label>Remote Host</label>
       <input

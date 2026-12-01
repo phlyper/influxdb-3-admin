@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS connections (
     name TEXT NOT NULL,
     url TEXT NOT NULL,
     connection_type TEXT NOT NULL CHECK (connection_type IN ('direct', 'ssh')),
+    package_type TEXT NOT NULL DEFAULT 'core'
+        CHECK (package_type IN ('core', 'enterprise', 'cloud')),
     credential_reference TEXT NOT NULL,
     has_token INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,

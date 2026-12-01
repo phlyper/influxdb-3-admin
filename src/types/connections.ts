@@ -1,5 +1,7 @@
 export type ConnectionMode = "direct" | "ssh";
 
+export type InfluxPackageType = "core" | "enterprise" | "cloud";
+
 export type SshAuthMethod = "key" | "password";
 
 export interface SshProfile {
@@ -19,6 +21,7 @@ export interface ConnectionProfile {
   name: string;
   url: string;
   connection_type: ConnectionMode;
+  package_type: InfluxPackageType;
   ssh_profile: SshProfile | null;
   has_token: boolean;
   created_at: string;
@@ -30,6 +33,7 @@ export interface SaveConnectionInput {
   name: string;
   url: string;
   connection_type: ConnectionMode;
+  package_type: InfluxPackageType;
   token?: string;
   ssh_profile?: SshProfile;
   ssh_password?: string;
@@ -38,6 +42,7 @@ export interface SaveConnectionInput {
 export interface DirectConnectionDraft {
   url: string;
   token: string;
+  package_type: InfluxPackageType;
 }
 
 export interface SshConnectionDraft extends DirectConnectionDraft {
