@@ -130,8 +130,8 @@ jobs:
           merge-multiple: true
 
       - name: List release files
+        # find release-assets -type f
         run: |
-          find release-assets -type f
           find src-tauri/target/release/bundle -type f
 
       - name: Publish Release
