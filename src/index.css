@@ -1918,6 +1918,22 @@ button {
   border-color: #2dd4bf;
 }
 
+.export-query-preview {
+  max-height: 110px;
+  margin: 0;
+  padding: 9px 11px;
+  overflow: auto;
+  border: 1px solid #303746;
+  border-radius: 8px;
+  background: #11151d;
+  color: #8fd3c7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .export-row-two {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1977,6 +1993,27 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.export-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.export-modal .modal-body label.export-delimiter {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.export-modal .modal-body label.export-delimiter select {
+  width: auto;
+  min-width: 130px;
+  padding: 6px 8px;
 }
 
 .export-destination {

@@ -1,9 +1,12 @@
 use std::path::PathBuf;
 
+use serde_json::Value;
+
 use crate::{
     influxdb::client::InfluxClient,
     influxdb::export::{
-        build_select_sql, serialize_rows, ExportFormat, ExportOptions,
+        build_select_sql, parse_delimiter, serialize_rows, ExportFormat,
+        ExportOptions,
     },
     models::explorer::{
         ColumnInfo, CreateTableInput, TableFieldInput, TableInfo,
@@ -262,46 +265,12 @@ pub async fn get_table_columns(
     client.table_columns(database, schema, table).await
 }
 
-/// Exports a table to a file chosen by the user. Query building and
-/// serialization live in `influxdb::export`; this handler only validates
-/// inputs, runs the query and writes the resulting file.
-#[tauri::command]
-pub async fn export_table(
-    url: String,
-    token: String,
-    database: String,
-    schema: String,
-    table: String,
-    format: String,
-    columns: Vec<String>,
-    predicate: Option<String>,
-    limit: usize,
-    include_header: bool,
-    path: String,
+/// Writes serialized export content to the path chosen by the user.
+async fn write_export_file(
+    path: &str,
+    content: String,
+    rows: usize,
 ) -> Result<ExportResult, String> {
-    if database.trim().is_empty() {
-        return Err("Database name is required".into());
-    }
-
-    if path.trim().is_empty() {
-        return Err("Output path is required".into());
-    }
-
-    let format = ExportFormat::parse(&format)?;
-    let options = ExportOptions {
-        schema,
-        table,
-        columns,
-        predicate,
-        limit,
-        include_header,
-    };
-    let sql = build_select_sql(&options)?;
-
-    let client = InfluxClient::new(url, token);
-    let rows = client.query_rows(database, sql).await?;
-    let content = serialize_rows(&rows, &options.columns, format, options.include_header);
-
     let destination = PathBuf::from(path);
 
     if let Some(parent) = destination.parent() {
@@ -318,7 +287,81 @@ pub async fn export_table(
 
     Ok(ExportResult {
         path: destination.to_string_lossy().into_owned(),
-        rows: rows.len(),
+        rows,
         bytes: content.len(),
     })
+}
+
+/// Exports a table to a file chosen by the user. Query building and
+/// serialization live in `influxdb::export`; this handler only validates
+/// inputs, runs the query and writes the resulting file.
+#[tauri::command]
+pub async fn export_table(
+    url: String,
+    token: String,
+    database: String,
+    schema: String,
+    table: String,
+    format: String,
+    columns: Vec<String>,
+    predicate: Option<String>,
+    limit: usize,
+    include_header: bool,
+    csv_delimiter: String,
+    path: String,
+) -> Result<ExportResult, String> {
+    if database.trim().is_empty() {
+        return Err("Database name is required".into());
+    }
+
+    if path.trim().is_empty() {
+        return Err("Output path is required".into());
+    }
+
+    let format = ExportFormat::parse(&format)?;
+    let csv_delimiter = parse_delimiter(&csv_delimiter)?;
+    let options = ExportOptions {
+        schema,
+        table,
+        columns,
+        predicate,
+        limit,
+        include_header,
+    };
+    let sql = build_select_sql(&options)?;
+
+    let client = InfluxClient::new(url, token);
+    let rows = client.query_rows(database, sql).await?;
+    let content = serialize_rows(
+        &rows,
+        &options.columns,
+        format,
+        options.include_header,
+        csv_delimiter,
+    );
+
+    write_export_file(&path, content, rows.len()).await
+}
+
+/// Exports rows already fetched by the SQL Workbench. This avoids re-running
+/// the query: the file contains exactly the result currently displayed.
+#[tauri::command]
+pub async fn export_rows(
+    rows: Vec<Value>,
+    columns: Vec<String>,
+    format: String,
+    include_header: bool,
+    csv_delimiter: String,
+    path: String,
+) -> Result<ExportResult, String> {
+    if path.trim().is_empty() {
+        return Err("Output path is required".into());
+    }
+
+    let format = ExportFormat::parse(&format)?;
+    let csv_delimiter = parse_delimiter(&csv_delimiter)?;
+    let row_count = rows.len();
+    let content = serialize_rows(&rows, &columns, format, include_header, csv_delimiter);
+
+    write_export_file(&path, content, row_count).await
 }

@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Clock3,
   Columns3,
+  Download,
   Loader2,
   Play,
   Rows3,
@@ -18,6 +19,7 @@ import type { HeaderCase } from "../../stores/settings";
 import { useI18n } from "../../i18n";
 import type { TableInfo } from "../../types/explorer";
 import AppSwitch from "../ui/AppSwitch";
+import ExportModal from "../database/ExportModal";
 
 interface Props {
   connection: Connection;
@@ -27,6 +29,7 @@ interface QueryResult {
   columns: string[];
   rows: Record<string, unknown>[];
   raw: string;
+  query: string;
   durationMs: number;
 }
 
@@ -132,7 +135,8 @@ function cellText(value: unknown): string {
   return JSON.stringify(value);
 }
 
-const DEFAULT_SQL = "SELECT *\nFROM information_schema.tables\n WHERE time >= now() - 1d LIMIT 20;";
+// https://docs.influxdata.com/influxdb3/enterprise/query-data/sql/basic-query/
+const DEFAULT_SQL = "SELECT *\nFROM information_schema.tables\n WHERE time >= now() - INTERVAL '1d'\nLIMIT 20;";
 
 export default function SqlWorkbench({ connection }: Props) {
   const { t } = useI18n();
@@ -190,12 +194,19 @@ export default function SqlWorkbench({ connection }: Props) {
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<QueryResult | null>(null);
+  const [showExport, setShowExport] = useState(false);
 
   const editorRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     void loadDatabases();
   }, [connection.id, connection.url, connection.token]);
+
+  // DatabaseExplorer can change the stored selection while this view is open.
+  useEffect(() => {
+    if (!storedDb) return;
+    setSelectedDbState(previous => (previous === storedDb ? previous : storedDb));
+  }, [storedDb]);
 
   useEffect(() => {
     if (!selectedDb) {
@@ -281,16 +292,25 @@ export default function SqlWorkbench({ connection }: Props) {
     );
   }, [allTables, showSystemTables]);
 
+  // The stored table is the source of truth so a table opened from
+  // DatabaseExplorer is selected automatically. Keep it untouched while
+  // the table metadata is still loading.
   useEffect(() => {
-    setSelectedTableState(previous => {
-      const next =
-        previous && visibleTables.includes(previous)
-          ? previous
-          : visibleTables[0] ?? "";
+    if (visibleTables.length === 0) return;
+
+    const next =
+      storedTable && visibleTables.includes(storedTable)
+        ? storedTable
+        : visibleTables[0] ?? "";
+
+    if (next !== selectedTable) {
+      setSelectedTableState(next);
+    }
+
+    if (next !== storedTable) {
       setStoredTable(connection.id, next);
-      return next;
-    });
-  }, [visibleTables, connection.id, setStoredTable]);
+    }
+  }, [visibleTables, storedTable, selectedTable, connection.id, setStoredTable]);
 
   const selectedColumns = useMemo(
     () => (selectedTable ? columnsByTable[selectedTable] ?? [] : []),
@@ -314,15 +334,20 @@ export default function SqlWorkbench({ connection }: Props) {
 
   function insertSelectAll() {
     if (!selectedTable) return;
-    fillEditor(`SELECT *\nFROM ${selectedTable}\nWHERE time >= now() - 1d\nORDER BY time DESC\nLIMIT 100;`);
+    fillEditor(`SELECT *\nFROM ${selectedTable}\nWHERE time >= now() - INTERVAL '1d'\nORDER BY time DESC\nLIMIT 100;`);
   }
 
   function insertSelectColumns() {
     if (!selectedTable) return;
     const columns = selectedColumns.length > 0 ? selectedColumns : ["col1", "col2", "col3"];
     const list = columns.join(",\n  ");
-    fillEditor(`SELECT\n  ${list}\nFROM ${selectedTable}\nWHERE time >= now() - 1d\nORDER BY time DESC\nLIMIT 100;`);
+    fillEditor(`SELECT\n  ${list}\nFROM ${selectedTable}\nWHERE time >= now() - INTERVAL '1d'\nORDER BY time DESC\nLIMIT 100;`);
   }
+
+    function insertSelectTimeBetween() {
+        if (!selectedTable) return;
+        fillEditor(`SELECT *\nFROM ${selectedTable}\nWHERE time <= now() - INTERVAL '1d' AND time >= now() - INTERVAL '2d'\nORDER BY time DESC\nLIMIT 100;`);
+    }
 
   function insertWriteLp() {
     if (!selectedTable) return;
@@ -468,6 +493,7 @@ export default function SqlWorkbench({ connection }: Props) {
           columns: ["status"],
           rows: [{ status: raw || "Write successful" }],
           raw: raw || "Write successful",
+          query,
           durationMs: performance.now() - started
         });
         return;
@@ -491,6 +517,7 @@ export default function SqlWorkbench({ connection }: Props) {
         columns,
         rows,
         raw,
+        query,
         durationMs: performance.now() - started
       });
     } catch (e) {
@@ -715,7 +742,16 @@ export default function SqlWorkbench({ connection }: Props) {
                 disabled={!selectedTable}
               >
                 SELECT cols
-              </button>
+            </button>
+
+            <button
+            type="button"
+            className="small-button"
+            onClick={insertSelectTimeBetween}
+            disabled={!selectedTable}
+            >
+                SELECT * Time BETWEEN
+            </button>
 
               <button
                 type="button"
@@ -724,7 +760,7 @@ export default function SqlWorkbench({ connection }: Props) {
                 disabled={!selectedTable}
                 title="InfluxDB 3 Core write (line protocol)"
               >
-                WRITE LP
+                INSERT - WRITE LP
               </button>
 
               <button
@@ -755,6 +791,17 @@ export default function SqlWorkbench({ connection }: Props) {
             <span>{t("workbench.results")}</span>
 
             <div className="panel-title-actions">
+              <button
+                type="button"
+                className="icon-button tiny-icon-button"
+                onClick={() => setShowExport(true)}
+                disabled={!result}
+                title={t("export.resultButton")}
+                aria-label={t("export.resultButton")}
+              >
+                <Download size={13} /> {t("export.exportResult")}
+              </button>
+
               {result && (
                 <span className="workbench-result-meta">
                   <Clock3 size={13} />
@@ -814,6 +861,21 @@ export default function SqlWorkbench({ connection }: Props) {
           )}
         </div>
       </div>
+
+      {showExport && result && selectedDb && (
+        <ExportModal
+          key={`${connection.id}-${selectedDb}-${result.query}`}
+          connection={connection}
+          source={{
+            kind: "query",
+            database: selectedDb,
+            query: result.query,
+            columns: result.columns,
+            rows: result.rows
+          }}
+          onClose={() => setShowExport(false)}
+        />
+      )}
     </section>
   );
 }

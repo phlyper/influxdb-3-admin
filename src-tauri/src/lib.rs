@@ -78,6 +78,7 @@ pub fn run() {
             commands::influxdb::list_tables,
             commands::influxdb::get_table_columns,
             commands::influxdb::export_table,
+            commands::influxdb::export_rows,
             // Connections
             commands::connections::list_connection_profiles,
             commands::connections::save_connection_profile,

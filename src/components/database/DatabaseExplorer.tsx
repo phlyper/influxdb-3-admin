@@ -23,7 +23,7 @@ import CreateTableForm from "./CreateTableForm";
 import TableList from "./TableList";
 import SchemaViewer from "./SchemaViewer";
 import TableStructureModal from "./TableStructureModal";
-import ExportTableModal from "./ExportTableModal";
+import ExportModal from "./ExportModal";
 import AppSwitch from "../ui/AppSwitch";
 
 interface Props {
@@ -33,6 +33,9 @@ interface Props {
 
 export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props) {
   const openInWorkbench = useSqlWorkbenchStore(state => state.openInWorkbench);
+  const setWorkbenchShowSystemTables = useSqlWorkbenchStore(
+    state => state.setShowSystemTables
+  );
   const storedDb = useDataExplorerStore(s => s.dbByConnection[connection.id]);
   const storedTable = useDataExplorerStore(s => s.tableByConnection[connection.id]);
   const storedShowSystem = useDataExplorerStore(s => s.showSystemTablesByConnection[connection.id]);
@@ -352,6 +355,13 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
 
   function openTableInWorkbench(table: TableInfo) {
     if (!selectedDatabase) return;
+
+    // A system table must remain visible in the workbench select, otherwise
+    // it would be filtered out and another table would be selected instead.
+    if (table.schema !== "iox") {
+      setWorkbenchShowSystemTables(true);
+    }
+
     openInWorkbench(connection.id, selectedDatabase, table.name);
     onOpenWorkbench?.();
   }
@@ -574,11 +584,10 @@ export default function DatabaseExplorer({ connection, onOpenWorkbench }: Props)
       )}
 
       {exportTable && selectedDatabase && (
-        <ExportTableModal
+        <ExportModal
           key={`${selectedDatabase}.${exportTable.schema}.${exportTable.name}`}
           connection={connection}
-          database={selectedDatabase}
-          table={exportTable}
+          source={{ kind: "table", database: selectedDatabase, table: exportTable }}
           onClose={() => setExportTable(null)}
         />
       )}

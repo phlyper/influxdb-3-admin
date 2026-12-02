@@ -3,37 +3,60 @@ import { AlertCircle, CheckCircle2, Download, Loader2, X } from "lucide-react";
 import { save } from "@tauri-apps/plugin-dialog";
 
 import { influxApi } from "../../services/tauri";
-import type { Connection, ExportFormat, ExportResult } from "../../services/tauri";
+import type {
+  Connection,
+  CsvDelimiter,
+  ExportFormat,
+  ExportResult
+} from "../../services/tauri";
 import { useI18n } from "../../i18n";
 import type { TableInfo } from "../../types/explorer";
 
+export type ExportSource =
+  | { kind: "table"; database: string; table: TableInfo }
+  | {
+      kind: "query";
+      database: string;
+      query: string;
+      columns: string[];
+      rows: Record<string, unknown>[];
+    };
+
 interface Props {
   connection: Connection;
-  database: string;
-  table: TableInfo;
+  source: ExportSource;
   onClose: () => void;
 }
 
 const FORMATS: ExportFormat[] = ["csv", "tsv", "json", "jsonl"];
 const DEFAULT_LIMIT = "1000";
 const MAX_LIMIT = 100_000;
+const DEFAULT_CSV_DELIMITER: CsvDelimiter = /windows/i.test(navigator.userAgent)
+  ? ";"
+  : ",";
 
-export default function ExportTableModal({
-  connection,
-  database,
-  table,
-  onClose
-}: Props) {
+export default function ExportModal({ connection, source, onClose }: Props) {
   const { t } = useI18n();
 
+  const isQuery = source.kind === "query";
+  const table = source.kind === "table" ? source.table : null;
+  const tableSchema = table?.schema ?? "";
+  const tableName = table?.name ?? "";
+
   const [format, setFormat] = useState<ExportFormat>("csv");
-  const [columns, setColumns] = useState<string[]>([]);
+  const [columns, setColumns] = useState<string[]>(
+    isQuery ? source.columns : []
+  );
   const [useAllColumns, setUseAllColumns] = useState(true);
   const [selectedColumns, setSelectedColumns] = useState<string[]>([]);
-  const [loadingColumns, setLoadingColumns] = useState(true);
+  const [loadingColumns, setLoadingColumns] = useState(!isQuery);
   const [predicate, setPredicate] = useState("");
-  const [limit, setLimit] = useState(DEFAULT_LIMIT);
+  const [limit, setLimit] = useState(
+    isQuery ? String(source.rows.length || 1) : DEFAULT_LIMIT
+  );
   const [includeHeader, setIncludeHeader] = useState(true);
+  const [csvDelimiter, setCsvDelimiter] =
+    useState<CsvDelimiter>(DEFAULT_CSV_DELIMITER);
   const [path, setPath] = useState("");
 
   const [exporting, setExporting] = useState(false);
@@ -41,10 +64,14 @@ export default function ExportTableModal({
   const [result, setResult] = useState<ExportResult | null>(null);
 
   useEffect(() => {
+    if (source.kind !== "table") {
+      return;
+    }
+
     let cancelled = false;
 
     influxApi
-      .columns(connection, database, table.schema, table.name)
+      .columns(connection, source.database, source.table.schema, source.table.name)
       .then(result => {
         if (!cancelled) {
           setColumns(result.map(column => column.name));
@@ -64,7 +91,14 @@ export default function ExportTableModal({
     return () => {
       cancelled = true;
     };
-  }, [connection.id, connection.url, connection.token, database, table.schema, table.name]);
+  }, [
+    connection.id,
+    connection.url,
+    connection.token,
+    source.database,
+    tableSchema,
+    tableName
+  ]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -79,6 +113,9 @@ export default function ExportTableModal({
   }, [exporting, onClose]);
 
   const effectiveColumns = useAllColumns ? columns : selectedColumns;
+  const sourceLabel = `${source.database} · ${
+    table ? table.name : t("export.querySource")
+  }`;
 
   function toggleColumn(name: string) {
     const next = effectiveColumns.includes(name)
@@ -99,7 +136,7 @@ export default function ExportTableModal({
     try {
       const chosen = await save({
         title: t("export.browseTitle"),
-        defaultPath: `${table.name}.${format}`,
+        defaultPath: `${tableName || "query_result"}.${format}`,
         filters: [{ name: format.toUpperCase(), extensions: [format] }]
       });
 
@@ -116,7 +153,11 @@ export default function ExportTableModal({
 
     const parsedLimit = Number(limit);
 
-    if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > MAX_LIMIT) {
+    if (
+      !Number.isInteger(parsedLimit) ||
+      parsedLimit < 1 ||
+      parsedLimit > MAX_LIMIT
+    ) {
       setError(`Row limit must be between 1 and ${MAX_LIMIT}`);
       return;
     }
@@ -136,17 +177,31 @@ export default function ExportTableModal({
     setExporting(true);
 
     try {
-      const exported = await influxApi.exportTable(connection, {
-        database,
-        schema: table.schema,
-        table: table.name,
-        format,
-        columns: useAllColumns ? [] : selectedColumns,
-        predicate: predicate.trim() || undefined,
-        limit: parsedLimit,
-        includeHeader: includeHeader && (format === "csv" || format === "tsv"),
-        path: path.trim()
-      });
+      const includeFileHeader =
+        includeHeader && (format === "csv" || format === "tsv");
+
+      const exported =
+        source.kind === "table"
+          ? await influxApi.exportTable(connection, {
+              database: source.database,
+              schema: source.table.schema,
+              table: source.table.name,
+              format,
+              columns: useAllColumns ? [] : selectedColumns,
+              predicate: predicate.trim() || undefined,
+              limit: parsedLimit,
+              includeHeader: includeFileHeader,
+              csvDelimiter,
+              path: path.trim()
+            })
+          : await influxApi.exportRows({
+              rows: source.rows.slice(0, parsedLimit),
+              columns: effectiveColumns,
+              format,
+              includeHeader: includeFileHeader,
+              csvDelimiter,
+              path: path.trim()
+            });
 
       setResult(exported);
     } catch (e) {
@@ -173,10 +228,10 @@ export default function ExportTableModal({
       >
         <div className="modal-header">
           <div>
-            <h2 id="export-title">{t("export.title")}</h2>
-            <p>
-              {database} · {table.name}
-            </p>
+            <h2 id="export-title">
+              {isQuery ? t("export.titleQuery") : t("export.title")}
+            </h2>
+            <p>{sourceLabel}</p>
           </div>
 
           <button
@@ -190,6 +245,10 @@ export default function ExportTableModal({
         </div>
 
         <div className="modal-body">
+          {isQuery && (
+            <pre className="export-query-preview">{source.query}</pre>
+          )}
+
           <div className="export-row-two">
             <label>
               {t("export.format")}
@@ -274,27 +333,47 @@ export default function ExportTableModal({
             <p className="form-hint">{t("export.columnsHint")}</p>
           </div>
 
-          <label>
-            {t("export.where")}
-            <input
-              type="text"
-              value={predicate}
-              onChange={event => setPredicate(event.target.value)}
-              placeholder={t("export.wherePlaceholder")}
-              disabled={exporting}
-            />
-          </label>
-
-          {(format === "csv" || format === "tsv") && (
-            <label className="export-check">
+          {!isQuery && (
+            <label>
+              {t("export.where")}
               <input
-                type="checkbox"
-                checked={includeHeader}
-                onChange={event => setIncludeHeader(event.target.checked)}
+                type="text"
+                value={predicate}
+                onChange={event => setPredicate(event.target.value)}
+                placeholder={t("export.wherePlaceholder")}
                 disabled={exporting}
               />
-              <span>{t("export.includeHeader")}</span>
             </label>
+          )}
+
+          {(format === "csv" || format === "tsv") && (
+            <div className="export-options-row">
+              <label className="export-check">
+                <input
+                  type="checkbox"
+                  checked={includeHeader}
+                  onChange={event => setIncludeHeader(event.target.checked)}
+                  disabled={exporting}
+                />
+                <span>{t("export.includeHeader")}</span>
+              </label>
+
+              {format === "csv" && (
+                <label className="export-delimiter">
+                  <span>{t("export.delimiter")}</span>
+                  <select
+                    value={csvDelimiter}
+                    onChange={event =>
+                      setCsvDelimiter(event.target.value as CsvDelimiter)
+                    }
+                    disabled={exporting}
+                  >
+                    <option value=",">{t("export.delimiterComma")}</option>
+                    <option value=";">{t("export.delimiterSemicolon")}</option>
+                  </select>
+                </label>
+              )}
+            </div>
           )}
 
           <div className="export-destination">
@@ -318,7 +397,9 @@ export default function ExportTableModal({
             </button>
           </div>
 
-          <p className="form-hint">{t("export.hint")}</p>
+          <p className="form-hint">
+            {isQuery ? t("export.queryHint") : t("export.hint")}
+          </p>
 
           {error && (
             <div className="export-message error">

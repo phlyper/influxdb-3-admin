@@ -28,7 +28,7 @@ export const useSettingsStore = create<SettingsState>()(
       sidebarCollapsed: false,
       debugMode: false,
       debugPanel: false,
-      workbenchLayout: "horizontal",
+      workbenchLayout: "vertical",
       headerCase: "uppercase",
       setLanguage: language => set({ language }),
       setSidebarCollapsed: collapsed => set({ sidebarCollapsed: collapsed }),

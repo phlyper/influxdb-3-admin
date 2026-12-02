@@ -23,6 +23,15 @@ impl ExportFormat {
     }
 }
 
+/// Column separator chosen for CSV exports.
+pub fn parse_delimiter(value: &str) -> Result<char, String> {
+    match value {
+        "," => Ok(','),
+        ";" => Ok(';'),
+        other => Err(format!("Unsupported CSV delimiter '{other}'")),
+    }
+}
+
 pub struct ExportOptions {
     pub schema: String,
     pub table: String,
@@ -151,6 +160,7 @@ pub fn serialize_rows(
     requested_columns: &[String],
     format: ExportFormat,
     include_header: bool,
+    csv_delimiter: char,
 ) -> String {
     match format {
         ExportFormat::Json => serde_json::to_string_pretty(rows).unwrap_or_else(|_| "[]".into()),
@@ -160,7 +170,11 @@ pub fn serialize_rows(
             .collect::<Vec<_>>()
             .join("\n"),
         ExportFormat::Csv | ExportFormat::Tsv => {
-            let delimiter = if format == ExportFormat::Csv { ',' } else { '\t' };
+            let delimiter = if format == ExportFormat::Csv {
+                csv_delimiter
+            } else {
+                '\t'
+            };
             let columns = output_columns(rows, requested_columns);
             let mut lines = Vec::new();
 
@@ -240,8 +254,29 @@ mod tests {
             &["label".into(), "value".into()],
             ExportFormat::Csv,
             true,
+            ',',
         );
 
         assert_eq!(csv, "label,value\n\"a,b\",12");
+    }
+
+    #[test]
+    fn serializes_csv_with_semicolon_delimiter() {
+        let rows = vec![serde_json::json!({
+            "label": "a;b",
+            "value": 12
+        })];
+
+        let csv = serialize_rows(
+            &rows,
+            &["label".into(), "value".into()],
+            ExportFormat::Csv,
+            true,
+            ';',
+        );
+
+        assert_eq!(csv, "label;value\n\"a;b\";12");
+        assert_eq!(parse_delimiter(";"), Ok(';'));
+        assert!(parse_delimiter("|").is_err());
     }
 }

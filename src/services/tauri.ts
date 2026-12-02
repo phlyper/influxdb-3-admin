@@ -81,6 +81,7 @@ export interface Connection {
 }
 
 export type ExportFormat = "csv" | "tsv" | "json" | "jsonl";
+export type CsvDelimiter = "," | ";";
 
 export interface ExportTableInput {
   database: string;
@@ -91,6 +92,7 @@ export interface ExportTableInput {
   predicate?: string;
   limit: number;
   includeHeader: boolean;
+  csvDelimiter: CsvDelimiter;
   path: string;
 }
 
@@ -98,6 +100,15 @@ export interface ExportResult {
   path: string;
   rows: number;
   bytes: number;
+}
+
+export interface ExportRowsInput {
+  rows: Record<string, unknown>[];
+  columns: string[];
+  format: ExportFormat;
+  includeHeader: boolean;
+  csvDelimiter: CsvDelimiter;
+  path: string;
 }
 
 export const influxApi = {
@@ -231,12 +242,29 @@ export const influxApi = {
         columns: input.columns,
         predicate: input.predicate,
         limit: input.limit,
-        include_header: input.includeHeader,
+        includeHeader: input.includeHeader,
+        csvDelimiter: input.csvDelimiter,
         path: input.path
       },
       "export_table",
       "sql",
       `EXPORT ${input.format.toUpperCase()} ${input.database}.${input.table}\ncolumns=${input.columns.join(", ") || "*"}\nwhere=${input.predicate || "(none)"}\nlimit=${input.limit}\npath=${input.path}`
+    ),
+
+  exportRows: (input: ExportRowsInput) =>
+    tracedInvoke<ExportResult>(
+      "export_rows",
+      {
+        rows: input.rows,
+        columns: input.columns,
+        format: input.format,
+        includeHeader: input.includeHeader,
+        csvDelimiter: input.csvDelimiter,
+        path: input.path
+      },
+      "export_rows",
+      "api",
+      `EXPORT ${input.format.toUpperCase()} current result\nrows=${input.rows.length}\ncolumns=${input.columns.join(", ") || "*"}\npath=${input.path}`
     )
 };
 
