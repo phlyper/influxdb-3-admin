@@ -50,6 +50,11 @@ Ajouter l'export des données InfluxDB 3 Core dans un fichier choisi par l'utili
 - Nouvelles clés `export.*` dans `src/i18n/en.ts` et `src/i18n/fr.ts` (format, colonnes, séparateur, instruction SQL, dialecte, colonne clé, destination, messages).
 - Styles dédiés dans `src/index.css` : modal d'export, grille de colonnes (case à cocher à gauche, nom à droite), aperçu de requête, options CSV/SQL en ligne.
 
+### 8. En-tête de commentaires dans le fichier SQL
+- Ajout d'un bloc de commentaires en tête du script SQL : générateur et version d'InfluxAdmin, date d'export (UTC RFC3339), serveur source, base, produit/version/révision InfluxDB (via `GET /ping`), objet source, nombre de lignes, colonnes, dialecte, instruction, filtre, limite et colonne clé.
+- L'URL du serveur est **assainie** avant écriture : utilisateur/mot de passe, query string et fragment supprimés afin de ne jamais exposer de credentials ni de token dans le fichier exporté.
+- Les métadonnées serveur sont récupérées par le modal via `serverInfo` et transmises aux deux commandes d'export ; l'en-tête est généré dans `influxdb/export.rs` avec `chrono::Utc`.
+
 ## Fichiers principaux
 - `src/components/database/ExportModal.tsx` (nouveau)
 - `src/components/database/TableList.tsx`
@@ -70,7 +75,7 @@ Ajouter l'export des données InfluxDB 3 Core dans un fichier choisi par l'utili
 ## Validation
 - `npm run build` ✅
 - `cargo check --manifest-path src-tauri/Cargo.toml` ✅
-- `cargo test --manifest-path src-tauri/Cargo.toml --lib` ✅ — 14 tests passés, dont 9 nouveaux tests d'export (SELECT quoté, filtre injecté rejeté, CSV virgule/point-virgule, INSERT SQL, UPDATE avec clé, UPDATE sans clé refusé, backticks MySQL, `ON CONFLICT` PostgreSQL)
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib` ✅ — 15 tests passés, dont 10 nouveaux tests d'export (SELECT quoté, filtre injecté rejeté, CSV virgule/point-virgule, INSERT SQL, UPDATE avec clé, UPDATE sans clé refusé, en-tête et assainissement de l'URL, backticks MySQL, `ON CONFLICT` PostgreSQL)
 
 ## Limites / notes
 - Validation par compilation et tests unitaires uniquement : aucun parcours d'export n'a pu être vérifié en exécution réelle faute d'instance InfluxDB 3 Core authentifiée.

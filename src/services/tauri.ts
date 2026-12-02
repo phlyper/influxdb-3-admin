@@ -92,6 +92,12 @@ export interface SqlExportOptions {
   sqlTable: string;
   columnTypes: string[];
   sqlKeyColumn?: string;
+  serverUrl: string;
+  productName: string;
+  version: string;
+  revision: string;
+  sqlFilter?: string;
+  sqlLimit?: number;
 }
 
 export interface ExportTableInput extends SqlExportOptions {
@@ -114,6 +120,7 @@ export interface ExportResult {
 }
 
 export interface ExportRowsInput extends SqlExportOptions {
+  database: string;
   rows: Record<string, unknown>[];
   columns: string[];
   format: ExportFormat;
@@ -261,6 +268,12 @@ export const influxApi = {
         sqlTable: input.sqlTable,
         columnTypes: input.columnTypes,
         sqlKeyColumn: input.sqlKeyColumn,
+        serverUrl: input.serverUrl,
+        productName: input.productName,
+        version: input.version,
+        revision: input.revision,
+        sqlFilter: input.sqlFilter,
+        sqlLimit: input.sqlLimit,
         path: input.path
       },
       "export_table",
@@ -272,6 +285,7 @@ export const influxApi = {
     tracedInvoke<ExportResult>(
       "export_rows",
       {
+        database: input.database,
         rows: input.rows,
         columns: input.columns,
         format: input.format,
@@ -283,6 +297,12 @@ export const influxApi = {
         sqlTable: input.sqlTable,
         columnTypes: input.columnTypes,
         sqlKeyColumn: input.sqlKeyColumn,
+        serverUrl: input.serverUrl,
+        productName: input.productName,
+        version: input.version,
+        revision: input.revision,
+        sqlFilter: input.sqlFilter,
+        sqlLimit: input.sqlLimit,
         path: input.path
       },
       "export_rows",

@@ -11,6 +11,7 @@ import type {
   SqlDialect,
   SqlStatement
 } from "../../services/tauri";
+import type { ServerInfo } from "../../types/monitoring";
 import { useI18n } from "../../i18n";
 import type { TableInfo } from "../../types/explorer";
 
@@ -64,11 +65,31 @@ export default function ExportModal({ connection, source, onClose }: Props) {
   const [sqlStatement, setSqlStatement] = useState<SqlStatement>("insert");
   const [sqlDialect, setSqlDialect] = useState<SqlDialect>("postgres");
   const [sqlKeyColumn, setSqlKeyColumn] = useState("");
+  const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
   const [path, setPath] = useState("");
 
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<ExportResult | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    influxApi
+      .serverInfo(connection)
+      .then(info => {
+        if (!cancelled) {
+          setServerInfo(info);
+        }
+      })
+      .catch(() => {
+        // Server details are optional in the export header.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [connection.id, connection.url, connection.token]);
 
   useEffect(() => {
     if (source.kind !== "table") {
@@ -246,7 +267,14 @@ export default function ExportModal({ connection, source, onClose }: Props) {
           column => typesByColumn[column] ?? ""
         ),
         sqlKeyColumn:
-          format === "sql" && needsSqlKey ? sqlKeyColumn : undefined
+          format === "sql" && needsSqlKey ? sqlKeyColumn : undefined,
+        serverUrl: connection.url,
+        productName: serverInfo?.product_name ?? "",
+        version: serverInfo?.version ?? "",
+        revision: serverInfo?.revision ?? "",
+        sqlFilter:
+          source.kind === "table" ? predicate.trim() || undefined : undefined,
+        sqlLimit: parsedLimit
       };
 
       const exported =
@@ -265,6 +293,7 @@ export default function ExportModal({ connection, source, onClose }: Props) {
               path: path.trim()
             })
           : await influxApi.exportRows({
+              database: source.database,
               rows: source.rows.slice(0, parsedLimit),
               columns: exportedColumns,
               format,
