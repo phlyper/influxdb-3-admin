@@ -6,7 +6,7 @@ use crate::{
     influxdb::client::InfluxClient,
     influxdb::export::{
         build_select_sql, parse_delimiter, serialize_rows, ExportFormat,
-        ExportOptions,
+        ExportOptions, SqlDialect, SqlExportConfig, SqlStatement,
     },
     models::explorer::{
         ColumnInfo, CreateTableInput, TableFieldInput, TableInfo,
@@ -308,6 +308,12 @@ pub async fn export_table(
     limit: usize,
     include_header: bool,
     csv_delimiter: String,
+    sql_statement: String,
+    sql_dialect: String,
+    sql_schema: String,
+    sql_table: String,
+    column_types: Vec<String>,
+    sql_key_column: Option<String>,
     path: String,
 ) -> Result<ExportResult, String> {
     if database.trim().is_empty() {
@@ -320,6 +326,8 @@ pub async fn export_table(
 
     let format = ExportFormat::parse(&format)?;
     let csv_delimiter = parse_delimiter(&csv_delimiter)?;
+    let sql_statement = SqlStatement::parse(&sql_statement)?;
+    let sql_dialect = SqlDialect::parse(&sql_dialect)?;
     let options = ExportOptions {
         schema,
         table,
@@ -338,7 +346,15 @@ pub async fn export_table(
         format,
         options.include_header,
         csv_delimiter,
-    );
+        &SqlExportConfig {
+            statement: sql_statement,
+            dialect: sql_dialect,
+            schema: sql_schema,
+            table: sql_table,
+            column_types,
+            key_column: sql_key_column,
+        },
+    )?;
 
     write_export_file(&path, content, rows.len()).await
 }
@@ -352,6 +368,12 @@ pub async fn export_rows(
     format: String,
     include_header: bool,
     csv_delimiter: String,
+    sql_statement: String,
+    sql_dialect: String,
+    sql_schema: String,
+    sql_table: String,
+    column_types: Vec<String>,
+    sql_key_column: Option<String>,
     path: String,
 ) -> Result<ExportResult, String> {
     if path.trim().is_empty() {
@@ -360,8 +382,24 @@ pub async fn export_rows(
 
     let format = ExportFormat::parse(&format)?;
     let csv_delimiter = parse_delimiter(&csv_delimiter)?;
+    let sql_statement = SqlStatement::parse(&sql_statement)?;
+    let sql_dialect = SqlDialect::parse(&sql_dialect)?;
     let row_count = rows.len();
-    let content = serialize_rows(&rows, &columns, format, include_header, csv_delimiter);
+    let content = serialize_rows(
+        &rows,
+        &columns,
+        format,
+        include_header,
+        csv_delimiter,
+        &SqlExportConfig {
+            statement: sql_statement,
+            dialect: sql_dialect,
+            schema: sql_schema,
+            table: sql_table,
+            column_types,
+            key_column: sql_key_column,
+        },
+    )?;
 
     write_export_file(&path, content, row_count).await
 }

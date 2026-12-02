@@ -80,10 +80,21 @@ export interface Connection {
   token: string;
 }
 
-export type ExportFormat = "csv" | "tsv" | "json" | "jsonl";
+export type ExportFormat = "csv" | "tsv" | "json" | "jsonl" | "sql";
 export type CsvDelimiter = "," | ";";
+export type SqlStatement = "insert" | "update" | "replace";
+export type SqlDialect = "postgres" | "mysql" | "sqlite";
 
-export interface ExportTableInput {
+export interface SqlExportOptions {
+  sqlStatement: SqlStatement;
+  sqlDialect: SqlDialect;
+  sqlSchema: string;
+  sqlTable: string;
+  columnTypes: string[];
+  sqlKeyColumn?: string;
+}
+
+export interface ExportTableInput extends SqlExportOptions {
   database: string;
   schema: string;
   table: string;
@@ -102,7 +113,7 @@ export interface ExportResult {
   bytes: number;
 }
 
-export interface ExportRowsInput {
+export interface ExportRowsInput extends SqlExportOptions {
   rows: Record<string, unknown>[];
   columns: string[];
   format: ExportFormat;
@@ -244,6 +255,12 @@ export const influxApi = {
         limit: input.limit,
         includeHeader: input.includeHeader,
         csvDelimiter: input.csvDelimiter,
+        sqlStatement: input.sqlStatement,
+        sqlDialect: input.sqlDialect,
+        sqlSchema: input.sqlSchema,
+        sqlTable: input.sqlTable,
+        columnTypes: input.columnTypes,
+        sqlKeyColumn: input.sqlKeyColumn,
         path: input.path
       },
       "export_table",
@@ -260,6 +277,12 @@ export const influxApi = {
         format: input.format,
         includeHeader: input.includeHeader,
         csvDelimiter: input.csvDelimiter,
+        sqlStatement: input.sqlStatement,
+        sqlDialect: input.sqlDialect,
+        sqlSchema: input.sqlSchema,
+        sqlTable: input.sqlTable,
+        columnTypes: input.columnTypes,
+        sqlKeyColumn: input.sqlKeyColumn,
         path: input.path
       },
       "export_rows",

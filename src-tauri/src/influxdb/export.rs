@@ -9,6 +9,7 @@ pub enum ExportFormat {
     Tsv,
     Json,
     Jsonl,
+    Sql,
 }
 
 impl ExportFormat {
@@ -18,6 +19,7 @@ impl ExportFormat {
             "tsv" => Ok(Self::Tsv),
             "json" => Ok(Self::Json),
             "jsonl" => Ok(Self::Jsonl),
+            "sql" => Ok(Self::Sql),
             other => Err(format!("Unsupported export format '{other}'")),
         }
     }
@@ -30,6 +32,54 @@ pub fn parse_delimiter(value: &str) -> Result<char, String> {
         ";" => Ok(';'),
         other => Err(format!("Unsupported CSV delimiter '{other}'")),
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SqlStatement {
+    Insert,
+    Update,
+    Replace,
+}
+
+impl SqlStatement {
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "insert" => Ok(Self::Insert),
+            "update" => Ok(Self::Update),
+            "replace" => Ok(Self::Replace),
+            other => Err(format!("Unsupported SQL statement type '{other}'")),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SqlDialect {
+    Postgres,
+    MySql,
+    Sqlite,
+}
+
+impl SqlDialect {
+    pub fn parse(value: &str) -> Result<Self, String> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "postgres" | "postgresql" => Ok(Self::Postgres),
+            "mysql" => Ok(Self::MySql),
+            "sqlite" => Ok(Self::Sqlite),
+            other => Err(format!("Unsupported SQL dialect '{other}'")),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct SqlExportConfig {
+    pub statement: SqlStatement,
+    pub dialect: SqlDialect,
+    pub schema: String,
+    pub table: String,
+    /// Declared InfluxDB type for each requested column, in the same order.
+    pub column_types: Vec<String>,
+    /// Column used in the WHERE clause of UPDATE statements.
+    pub key_column: Option<String>,
 }
 
 pub struct ExportOptions {
@@ -111,6 +161,15 @@ fn quote_identifier(value: &str) -> String {
     format!("\"{}\"", value.replace('"', "\"\""))
 }
 
+/// Identifiers use the quoting rules of the target SQL engine.
+fn quote_dialect_identifier(value: &str, dialect: SqlDialect) -> String {
+    if dialect == SqlDialect::MySql {
+        format!("`{}`", value.replace('`', "``"))
+    } else {
+        quote_identifier(value)
+    }
+}
+
 fn cell_text(value: &Value) -> String {
     match value {
         Value::Null => String::new(),
@@ -155,20 +214,265 @@ fn output_columns(rows: &[Value], requested: &[String]) -> Vec<String> {
     columns
 }
 
+fn sql_type_for(
+    name: &str,
+    declared: Option<&str>,
+    rows: &[Value],
+    dialect: SqlDialect,
+) -> String {
+    let declared = declared.unwrap_or("").trim().to_ascii_lowercase();
+
+    match declared.as_str() {
+        "utf8" | "string" | "varchar" | "text" => "VARCHAR(255)".into(),
+        "int64" | "integer" | "bigint" => "BIGINT".into(),
+        "uint64" => "DECIMAL(20, 0)".into(),
+        "float64" | "double" | "float" => "DOUBLE PRECISION".into(),
+        "bool" | "boolean" => "BOOLEAN".into(),
+        "timestamp" | "time" => timestamp_type(dialect).into(),
+        _ => {
+            let sample = rows
+                .iter()
+                .find_map(|row| row.get(name).filter(|value| !value.is_null()));
+
+            match sample {
+                Some(Value::Bool(_)) => "BOOLEAN".into(),
+                Some(Value::Number(number)) if number.is_i64() || number.is_u64() => {
+                    "BIGINT".into()
+                }
+                Some(Value::Number(_)) => "DOUBLE PRECISION".into(),
+                Some(Value::String(_)) if name.eq_ignore_ascii_case("time") => {
+                    timestamp_type(dialect).into()
+                }
+                _ => "VARCHAR(255)".into(),
+            }
+        }
+    }
+}
+
+/// MySQL TIMESTAMP cannot parse InfluxDB's RFC3339 values, so keep them as
+/// text for that dialect.
+fn timestamp_type(dialect: SqlDialect) -> &'static str {
+    if dialect == SqlDialect::MySql {
+        "VARCHAR(255)"
+    } else {
+        "TIMESTAMP"
+    }
+}
+
+fn sql_literal(value: &Value) -> String {
+    match value {
+        Value::Null => "NULL".into(),
+        Value::Bool(flag) => {
+            if *flag { "TRUE".into() } else { "FALSE".into() }
+        }
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => format!("'{}'", text.replace('\'', "''")),
+        other => format!("'{}'", other.to_string().replace('\'', "''")),
+    }
+}
+
+fn build_sql_script(
+    rows: &[Value],
+    requested_columns: &[String],
+    config: &SqlExportConfig,
+) -> Result<String, String> {
+    let table = config.table.trim();
+
+    if table.is_empty() {
+        return Err("SQL table name is required".into());
+    }
+
+    let columns = if requested_columns.is_empty() {
+        output_columns(rows, requested_columns)
+    } else {
+        requested_columns.to_vec()
+    };
+
+    if columns.is_empty() {
+        return Err("No columns available for SQL export".into());
+    }
+
+    let quote = |value: &str| quote_dialect_identifier(value, config.dialect);
+    let schema = config.schema.trim();
+    let qualified_table = if schema.is_empty() {
+        quote(table)
+    } else {
+        format!("{}.{}", quote(schema), quote(table))
+    };
+
+    let definitions = columns
+        .iter()
+        .enumerate()
+        .map(|(index, column)| {
+            format!(
+                "  {} {}",
+                quote(column),
+                sql_type_for(
+                    column,
+                    config.column_types.get(index).map(String::as_str),
+                    rows,
+                    config.dialect
+                )
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",\n");
+
+    let mut parts = vec![
+        "-- Exported from InfluxDB 3 Core".to_string(),
+        format!("CREATE TABLE {qualified_table} (\n{definitions}\n);"),
+    ];
+
+    match config.statement {
+        SqlStatement::Insert | SqlStatement::Replace => {
+            let postgres_replace =
+                config.statement == SqlStatement::Replace &&
+                    config.dialect == SqlDialect::Postgres;
+            let verb = if config.statement == SqlStatement::Insert || postgres_replace {
+                "INSERT INTO"
+            } else {
+                "REPLACE INTO"
+            };
+
+            if rows.is_empty() {
+                parts.push(format!("-- No rows to {verb}"));
+            } else {
+                let column_list = columns
+                    .iter()
+                    .map(|column| quote(column))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+
+                let values = rows
+                    .iter()
+                    .enumerate()
+                    .map(|(index, row)| {
+                        let literals = columns
+                            .iter()
+                            .map(|column| {
+                                sql_literal(
+                                    row.as_object()
+                                        .and_then(|object| object.get(column))
+                                        .unwrap_or(&Value::Null),
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        let separator = if index + 1 == rows.len() { "" } else { "," };
+                        format!("  ({literals}){separator}")
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+
+                if postgres_replace {
+                    let key = config.key_column.as_deref().unwrap_or("").trim();
+
+                    if key.is_empty() {
+                        return Err(
+                            "Select a key column for REPLACE with PostgreSQL".into()
+                        );
+                    }
+
+                    if !columns.iter().any(|column| column == key) {
+                        return Err(format!(
+                            "Key column '{key}' is not part of the export"
+                        ));
+                    }
+
+                    let assignments = columns
+                        .iter()
+                        .filter(|column| column.as_str() != key)
+                        .map(|column| {
+                            format!("{} = EXCLUDED.{}", quote(column), quote(column))
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+
+                    if assignments.is_empty() {
+                        return Err(
+                            "At least one non-key column is required for REPLACE".into()
+                        );
+                    }
+
+                    parts.push(format!(
+                        "{verb} {qualified_table} ({column_list}) VALUES\n{values}\nON CONFLICT ({}) DO UPDATE SET {assignments};",
+                        quote(key)
+                    ));
+                } else {
+                    parts.push(format!(
+                        "{verb} {qualified_table} ({column_list}) VALUES\n{values};"
+                    ));
+                }
+            }
+        }
+        SqlStatement::Update => {
+            let key = config.key_column.as_deref().unwrap_or("").trim();
+
+            if key.is_empty() {
+                return Err("Select a key column for UPDATE".into());
+            }
+
+            if !columns.iter().any(|column| column == key) {
+                return Err(format!("Key column '{key}' is not part of the export"));
+            }
+
+            for row in rows {
+                let assignments = columns
+                    .iter()
+                    .filter(|column| column.as_str() != key)
+                    .map(|column| {
+                        format!(
+                            "{} = {}",
+                            quote(column),
+                            sql_literal(
+                                row.as_object()
+                                    .and_then(|object| object.get(column))
+                                    .unwrap_or(&Value::Null),
+                            )
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+
+                if assignments.is_empty() {
+                    continue;
+                }
+
+                let key_value = sql_literal(
+                    row.as_object()
+                        .and_then(|object| object.get(key))
+                        .unwrap_or(&Value::Null),
+                );
+
+                parts.push(format!(
+                    "UPDATE {qualified_table}\nSET {assignments}\nWHERE {} = {key_value};",
+                    quote(key)
+                ));
+            }
+        }
+    }
+
+    Ok(parts.join("\n\n"))
+}
+
 pub fn serialize_rows(
     rows: &[Value],
     requested_columns: &[String],
     format: ExportFormat,
     include_header: bool,
     csv_delimiter: char,
-) -> String {
-    match format {
-        ExportFormat::Json => serde_json::to_string_pretty(rows).unwrap_or_else(|_| "[]".into()),
+    sql: &SqlExportConfig,
+) -> Result<String, String> {
+    let content = match format {
+        ExportFormat::Json => {
+            serde_json::to_string_pretty(rows).unwrap_or_else(|_| "[]".into())
+        }
         ExportFormat::Jsonl => rows
             .iter()
             .map(|row| serde_json::to_string(row).unwrap_or_else(|_| "{}".into()))
             .collect::<Vec<_>>()
             .join("\n"),
+        ExportFormat::Sql => build_sql_script(rows, requested_columns, sql)?,
         ExportFormat::Csv | ExportFormat::Tsv => {
             let delimiter = if format == ExportFormat::Csv {
                 csv_delimiter
@@ -207,7 +511,9 @@ pub fn serialize_rows(
 
             lines.join("\n")
         }
-    }
+    };
+
+    Ok(content)
 }
 
 #[cfg(test)]
@@ -222,6 +528,17 @@ mod tests {
             predicate: Some("value > 10".into()),
             limit: 100,
             include_header: true,
+        }
+    }
+
+    fn sql_config() -> SqlExportConfig {
+        SqlExportConfig {
+            statement: SqlStatement::Insert,
+            dialect: SqlDialect::Postgres,
+            schema: "iox".into(),
+            table: "mesures".into(),
+            column_types: vec!["timestamp".into(), "float64".into()],
+            key_column: None,
         }
     }
 
@@ -255,7 +572,9 @@ mod tests {
             ExportFormat::Csv,
             true,
             ',',
-        );
+            &sql_config(),
+        )
+        .unwrap();
 
         assert_eq!(csv, "label,value\n\"a,b\",12");
     }
@@ -273,10 +592,135 @@ mod tests {
             ExportFormat::Csv,
             true,
             ';',
-        );
+            &sql_config(),
+        )
+        .unwrap();
 
         assert_eq!(csv, "label;value\n\"a;b\";12");
         assert_eq!(parse_delimiter(";"), Ok(';'));
         assert!(parse_delimiter("|").is_err());
+    }
+
+    #[test]
+    fn serializes_sql_insert_script() {
+        let rows = vec![serde_json::json!({
+            "time": "2026-01-01T00:00:00Z",
+            "label": "O'Reilly",
+            "value": 12
+        })];
+
+        let mut config = sql_config();
+        config.column_types = vec![
+            "timestamp".into(),
+            "utf8".into(),
+            "float64".into(),
+        ];
+
+        let script = serialize_rows(
+            &rows,
+            &["time".into(), "label".into(), "value".into()],
+            ExportFormat::Sql,
+            true,
+            ',',
+            &config,
+        )
+        .unwrap();
+
+        assert!(script.contains("CREATE TABLE \"iox\".\"mesures\""));
+        assert!(script.contains("\"label\" VARCHAR(255)"));
+        assert!(script.contains("\"value\" DOUBLE PRECISION"));
+        assert!(script.contains("INSERT INTO \"iox\".\"mesures\""));
+        assert!(script.contains("'O''Reilly'"));
+        assert!(script.contains("VALUES\n  ("));
+    }
+
+    #[test]
+    fn serializes_sql_update_with_key_column() {
+        let rows = vec![serde_json::json!({
+            "time": "2026-01-01T00:00:00Z",
+            "value": 12
+        })];
+        let mut config = sql_config();
+        config.statement = SqlStatement::Update;
+        config.key_column = Some("time".into());
+
+        let script = serialize_rows(
+            &rows,
+            &["time".into(), "value".into()],
+            ExportFormat::Sql,
+            true,
+            ',',
+            &config,
+        )
+        .unwrap();
+
+        assert!(script.contains("UPDATE \"iox\".\"mesures\""));
+        assert!(script.contains("SET \"value\" = 12"));
+        assert!(script.contains("WHERE \"time\" = '2026-01-01T00:00:00Z';"));
+    }
+
+    #[test]
+    fn mysql_uses_backtick_identifiers() {
+        let rows = vec![serde_json::json!({ "value": 12 })];
+        let mut config = sql_config();
+        config.dialect = SqlDialect::MySql;
+        config.column_types = vec!["int64".into()];
+
+        let script = serialize_rows(
+            &rows,
+            &["value".into()],
+            ExportFormat::Sql,
+            true,
+            ',',
+            &config,
+        )
+        .unwrap();
+
+        assert!(script.contains("CREATE TABLE `iox`.`mesures`"));
+        assert!(script.contains("`value` BIGINT"));
+        assert!(script.contains("INSERT INTO `iox`.`mesures` (`value`)"));
+    }
+
+    #[test]
+    fn postgres_replace_uses_on_conflict() {
+        let rows = vec![serde_json::json!({
+            "time": "2026-01-01T00:00:00Z",
+            "value": 12
+        })];
+        let mut config = sql_config();
+        config.statement = SqlStatement::Replace;
+        config.key_column = Some("time".into());
+
+        let script = serialize_rows(
+            &rows,
+            &["time".into(), "value".into()],
+            ExportFormat::Sql,
+            true,
+            ',',
+            &config,
+        )
+        .unwrap();
+
+        assert!(script.contains("INSERT INTO \"iox\".\"mesures\""));
+        assert!(script.contains("ON CONFLICT (\"time\") DO UPDATE SET"));
+        assert!(script.contains("\"value\" = EXCLUDED.\"value\""));
+    }
+
+    #[test]
+    fn sql_update_requires_key_column() {
+        let rows = vec![serde_json::json!({ "value": 12 })];
+        let mut config = sql_config();
+        config.statement = SqlStatement::Update;
+
+        let result = serialize_rows(
+            &rows,
+            &["value".into()],
+            ExportFormat::Sql,
+            true,
+            ',',
+            &config,
+        );
+
+        assert!(result.is_err());
     }
 }

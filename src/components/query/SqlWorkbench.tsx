@@ -793,7 +793,7 @@ export default function SqlWorkbench({ connection }: Props) {
             <div className="panel-title-actions">
               <button
                 type="button"
-                className="icon-button tiny-icon-button"
+                className="icon-button"
                 onClick={() => setShowExport(true)}
                 disabled={!result}
                 title={t("export.resultButton")}
@@ -871,7 +871,8 @@ export default function SqlWorkbench({ connection }: Props) {
             database: selectedDb,
             query: result.query,
             columns: result.columns,
-            rows: result.rows
+            rows: result.rows,
+            tableName: selectedTable || "query_result"
           }}
           onClose={() => setShowExport(false)}
         />

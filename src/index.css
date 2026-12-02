@@ -1995,6 +1995,12 @@ button {
   white-space: nowrap;
 }
 
+.export-sql-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
 .export-options-row {
   display: flex;
   flex-wrap: wrap;

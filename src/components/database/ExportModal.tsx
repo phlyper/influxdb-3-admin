@@ -7,7 +7,9 @@ import type {
   Connection,
   CsvDelimiter,
   ExportFormat,
-  ExportResult
+  ExportResult,
+  SqlDialect,
+  SqlStatement
 } from "../../services/tauri";
 import { useI18n } from "../../i18n";
 import type { TableInfo } from "../../types/explorer";
@@ -20,6 +22,7 @@ export type ExportSource =
       query: string;
       columns: string[];
       rows: Record<string, unknown>[];
+      tableName?: string;
     };
 
 interface Props {
@@ -28,7 +31,7 @@ interface Props {
   onClose: () => void;
 }
 
-const FORMATS: ExportFormat[] = ["csv", "tsv", "json", "jsonl"];
+const FORMATS: ExportFormat[] = ["csv", "tsv", "json", "jsonl", "sql"];
 const DEFAULT_LIMIT = "1000";
 const MAX_LIMIT = 100_000;
 const DEFAULT_CSV_DELIMITER: CsvDelimiter = /windows/i.test(navigator.userAgent)
@@ -57,6 +60,10 @@ export default function ExportModal({ connection, source, onClose }: Props) {
   const [includeHeader, setIncludeHeader] = useState(true);
   const [csvDelimiter, setCsvDelimiter] =
     useState<CsvDelimiter>(DEFAULT_CSV_DELIMITER);
+  const [columnTypes, setColumnTypes] = useState<Record<string, string>>({});
+  const [sqlStatement, setSqlStatement] = useState<SqlStatement>("insert");
+  const [sqlDialect, setSqlDialect] = useState<SqlDialect>("postgres");
+  const [sqlKeyColumn, setSqlKeyColumn] = useState("");
   const [path, setPath] = useState("");
 
   const [exporting, setExporting] = useState(false);
@@ -75,6 +82,9 @@ export default function ExportModal({ connection, source, onClose }: Props) {
       .then(result => {
         if (!cancelled) {
           setColumns(result.map(column => column.name));
+          setColumnTypes(
+            Object.fromEntries(result.map(column => [column.name, column.data_type]))
+          );
         }
       })
       .catch(e => {
@@ -111,6 +121,18 @@ export default function ExportModal({ connection, source, onClose }: Props) {
 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [exporting, onClose]);
+
+  const needsSqlKey =
+    sqlStatement === "update" ||
+    (sqlStatement === "replace" && sqlDialect === "postgres");
+
+  useEffect(() => {
+    if (!needsSqlKey || sqlKeyColumn) {
+      return;
+    }
+
+    setSqlKeyColumn(columns.includes("time") ? "time" : (columns[0] ?? ""));
+  }, [columns, needsSqlKey, sqlKeyColumn]);
 
   const effectiveColumns = useAllColumns ? columns : selectedColumns;
   const sourceLabel = `${source.database} · ${
@@ -172,6 +194,11 @@ export default function ExportModal({ connection, source, onClose }: Props) {
       return;
     }
 
+    if (format === "sql" && needsSqlKey && !sqlKeyColumn) {
+      setError("Select a key column for this SQL statement");
+      return;
+    }
+
     setError("");
     setResult(null);
     setExporting(true);
@@ -179,6 +206,48 @@ export default function ExportModal({ connection, source, onClose }: Props) {
     try {
       const includeFileHeader =
         includeHeader && (format === "csv" || format === "tsv");
+      const exportedColumns =
+        source.kind === "table" && useAllColumns
+          ? []
+          : effectiveColumns;
+
+      const inferredTypes: Record<string, string> = {};
+
+      if (source.kind === "query") {
+        for (const column of effectiveColumns) {
+          const sample = source.rows.find(
+            row => row[column] !== null && row[column] !== undefined
+          )?.[column];
+
+          if (column.toLowerCase() === "time") {
+            inferredTypes[column] = "timestamp";
+          } else if (typeof sample === "number") {
+            inferredTypes[column] = Number.isInteger(sample) ? "int64" : "float64";
+          } else if (typeof sample === "boolean") {
+            inferredTypes[column] = "bool";
+          } else {
+            inferredTypes[column] = "utf8";
+          }
+        }
+      }
+
+      const typesByColumn =
+        source.kind === "table" ? columnTypes : inferredTypes;
+
+      const sqlOptions = {
+        sqlStatement,
+        sqlDialect,
+        sqlSchema: table?.schema ?? "",
+        sqlTable:
+          source.kind === "table"
+            ? source.table.name
+            : (source.tableName || "query_result"),
+        columnTypes: exportedColumns.map(
+          column => typesByColumn[column] ?? ""
+        ),
+        sqlKeyColumn:
+          format === "sql" && needsSqlKey ? sqlKeyColumn : undefined
+      };
 
       const exported =
         source.kind === "table"
@@ -187,19 +256,21 @@ export default function ExportModal({ connection, source, onClose }: Props) {
               schema: source.table.schema,
               table: source.table.name,
               format,
-              columns: useAllColumns ? [] : selectedColumns,
+              columns: exportedColumns,
               predicate: predicate.trim() || undefined,
               limit: parsedLimit,
               includeHeader: includeFileHeader,
               csvDelimiter,
+              ...sqlOptions,
               path: path.trim()
             })
           : await influxApi.exportRows({
               rows: source.rows.slice(0, parsedLimit),
-              columns: effectiveColumns,
+              columns: exportedColumns,
               format,
               includeHeader: includeFileHeader,
               csvDelimiter,
+              ...sqlOptions,
               path: path.trim()
             });
 
@@ -376,6 +447,59 @@ export default function ExportModal({ connection, source, onClose }: Props) {
             </div>
           )}
 
+          {format === "sql" && (
+            <div className="export-sql-options">
+              <label>
+                {t("export.sqlDialect")}
+                <select
+                  value={sqlDialect}
+                  onChange={event => setSqlDialect(event.target.value as SqlDialect)}
+                  disabled={exporting}
+                >
+                  <option value="postgres">{t("export.dialectPostgres")}</option>
+                  <option value="mysql">{t("export.dialectMysql")}</option>
+                  <option value="sqlite">{t("export.dialectSqlite")}</option>
+                </select>
+              </label>
+
+              <label>
+                {t("export.sqlStatement")}
+                <select
+                  value={sqlStatement}
+                  onChange={event =>
+                    setSqlStatement(event.target.value as SqlStatement)
+                  }
+                  disabled={exporting}
+                >
+                  <option value="insert">{t("export.sqlInsert")}</option>
+                  <option value="update">{t("export.sqlUpdate")}</option>
+                  <option value="replace">{t("export.sqlReplace")}</option>
+                </select>
+              </label>
+
+              {needsSqlKey && (
+                <label>
+                  {t("export.sqlKeyColumn")}
+                  <select
+                    value={sqlKeyColumn}
+                    onChange={event => setSqlKeyColumn(event.target.value)}
+                    disabled={exporting}
+                  >
+                    {columns.length === 0 ? (
+                      <option value="">{t("export.allColumns")}</option>
+                    ) : (
+                      columns.map(column => (
+                        <option key={column} value={column}>
+                          {column}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+
           <div className="export-destination">
             <label>
               {t("export.destination")}
@@ -398,7 +522,11 @@ export default function ExportModal({ connection, source, onClose }: Props) {
           </div>
 
           <p className="form-hint">
-            {isQuery ? t("export.queryHint") : t("export.hint")}
+            {format === "sql"
+              ? t("export.sqlHint")
+              : isQuery
+                ? t("export.queryHint")
+                : t("export.hint")}
           </p>
 
           {error && (
@@ -427,7 +555,8 @@ export default function ExportModal({ connection, source, onClose }: Props) {
               disabled={
                 exporting ||
                 loadingColumns ||
-                (!useAllColumns && selectedColumns.length === 0)
+                (!useAllColumns && selectedColumns.length === 0) ||
+                (format === "sql" && needsSqlKey && !sqlKeyColumn)
               }
             >
               {exporting ? (
