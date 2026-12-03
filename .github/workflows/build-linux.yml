@@ -1,10 +1,14 @@
-name: Build Linux
+name: Build Linux x64 and Linux x86
+
+# Native x64 builds (Linux), cross-compiled Linux x86
+# AppImage is available on these architectures, so the Linux artifacts are DEB/RPM packages only.
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+      - master
       - develop
 
 permissions:
@@ -70,5 +74,73 @@ jobs:
         with:
           name: InfluxAdmin-Linux-AppImage
           path: src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
+
+  build-linux-386:
+    name: Linux 386 (i686 cross-compile)
+    runs-on: ubuntu-24.04
+
+    env:
+      PKG_CONFIG_ALLOW_CROSS: "1"
+      PKG_CONFIG_PATH: /usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig
+      CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER: i686-linux-gnu-gcc
+      CC: i686-linux-gnu-gcc
+      CXX: i686-linux-gnu-g++
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      # Node runs on the x64 host only to build the frontend (architecture
+      # independent). The 32-bit constraint applies to the Rust binary.
+      - name: Install Rust and i686 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: i686-unknown-linux-gnu
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: linux-i686
+
+      - name: Install 32-bit cross toolchain and i386 libraries
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            wget \
+            file \
+            pkg-config \
+            gcc-i686-linux-gnu \
+            g++-i686-linux-gnu \
+            libc6-dev-i386-cross \
+            libssl-dev:i386 \
+            libwebkit2gtk-4.1-dev:i386 \
+            librsvg2-dev:i386 \
+            patchelf
+
+      # libayatana-appindicator3-dev has no i386 package and the tray icon
+      # feature is not enabled in Cargo.toml, so it is not installed here.
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Build DEB
+        run: npx tauri build --target i686-unknown-linux-gnu --bundles deb
+
+      - name: Upload DEB
+        uses: actions/upload-artifact@v6
+        with:
+          name: InfluxAdmin-Linux-386-DEB
+          path: src-tauri/target/i686-unknown-linux-gnu/release/bundle/deb/*.deb
           if-no-files-found: error
           retention-days: 30

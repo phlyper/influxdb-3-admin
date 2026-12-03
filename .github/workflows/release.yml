@@ -113,12 +113,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  arm:
+    name: Build ARM packages
+    uses: ./.github/workflows/build-arm.yml
+
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-26.04
 
     needs:
       - desktop
+      - arm
       - web
 
     steps:
