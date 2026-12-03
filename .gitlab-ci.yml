@@ -1,5 +1,6 @@
 # GitLab CI for InfluxAdmin
-# Mirrors .github/workflows: build-web, build-linux, build-windows, release.
+# Mirrors .github/workflows: build-web, build-linux, build-windows, build-arm,
+# build-flatpak (manual), release.
 #
 # Notes:
 # - Desktop jobs require runners with the matching OS/tag. The Windows job uses
@@ -170,6 +171,123 @@ build_windows:
     expire_in: 30 days
     when: on_success
 
+# ---------------------------------------------------------------------------
+# Cross-compiled Linux targets (arm64, armv7, i686).
+# AppImage is not produced for these architectures: DEB only.
+# AppIndicator dev files are not installed (tray icon feature is disabled in
+# Cargo.toml and the i386 package does not exist on Ubuntu 24.04).
+# ---------------------------------------------------------------------------
+.build_linux_cross:
+  stage: build
+  image: ubuntu:24.04
+  interruptible: true
+  cache:
+    - key:
+        files:
+          - package-lock.json
+      paths:
+        - .npm/
+      policy: pull-push
+    - key:
+        files:
+          - src-tauri/Cargo.lock
+      paths:
+        - .cargo/bin/
+        - .cargo/registry/index/
+        - .cargo/registry/cache/
+        - .cargo/git/db/
+        - src-tauri/target/
+      policy: pull-push
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH =~ /^release/
+    - if: $CI_COMMIT_TAG =~ /^v/
+  before_script:
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt-get update
+    - apt-get install -y --no-install-recommends
+        ca-certificates curl wget file build-essential pkg-config patchelf xdg-utils
+    - curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal --target "$RUST_TARGET"
+    - . "$HOME/.cargo/env"
+    - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+    - apt-get install -y --no-install-recommends nodejs
+    - dpkg --add-architecture "$DEB_ARCH"
+    - apt-get update
+    - apt-get install -y --no-install-recommends
+        "$CROSS_GCC" "$CROSS_GXX"
+        "$LIBC_CROSS_DEV"
+        "libssl-dev:$DEB_ARCH"
+        "libwebkit2gtk-4.1-dev:$DEB_ARCH"
+        "librsvg2-dev:$DEB_ARCH"
+    - rustc --version
+    - cargo --version
+    - node --version
+    - npm ci
+  script:
+    - npx tauri build --target "$RUST_TARGET" --bundles deb
+
+build_linux_arm64:
+  extends: .build_linux_cross
+  variables:
+    RUST_TARGET: "aarch64-unknown-linux-gnu"
+    DEB_ARCH: "arm64"
+    CROSS_GCC: "gcc-aarch64-linux-gnu"
+    CROSS_GXX: "g++-aarch64-linux-gnu"
+    LIBC_CROSS_DEV: "libc6-dev-arm64-cross"
+    PKG_CONFIG_PATH: "/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig"
+    PKG_CONFIG_ALLOW_CROSS: "1"
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: "aarch64-linux-gnu-gcc"
+    CC: "aarch64-linux-gnu-gcc"
+    CXX: "aarch64-linux-gnu-g++"
+  artifacts:
+    name: "InfluxAdmin-ARM64-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/deb/*.deb
+    expire_in: 30 days
+    when: on_success
+
+build_linux_arm32:
+  extends: .build_linux_cross
+  variables:
+    RUST_TARGET: "armv7-unknown-linux-gnueabihf"
+    DEB_ARCH: "armhf"
+    CROSS_GCC: "gcc-arm-linux-gnueabihf"
+    CROSS_GXX: "g++-arm-linux-gnueabihf"
+    LIBC_CROSS_DEV: "libc6-dev-armhf-cross"
+    PKG_CONFIG_PATH: "/usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig"
+    PKG_CONFIG_ALLOW_CROSS: "1"
+    CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: "arm-linux-gnueabihf-gcc"
+    CC: "arm-linux-gnueabihf-gcc"
+    CXX: "arm-linux-gnueabihf-g++"
+  artifacts:
+    name: "InfluxAdmin-ARM32-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/deb/*.deb
+    expire_in: 30 days
+    when: on_success
+
+build_linux_386:
+  extends: .build_linux_cross
+  variables:
+    RUST_TARGET: "i686-unknown-linux-gnu"
+    DEB_ARCH: "i386"
+    CROSS_GCC: "gcc-i686-linux-gnu"
+    CROSS_GXX: "g++-i686-linux-gnu"
+    LIBC_CROSS_DEV: "libc6-dev-i386-cross"
+    PKG_CONFIG_PATH: "/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig"
+    PKG_CONFIG_ALLOW_CROSS: "1"
+    CARGO_TARGET_I686_UNKNOWN_LINUX_GNU_LINKER: "i686-linux-gnu-gcc"
+    CC: "i686-linux-gnu-gcc"
+    CXX: "i686-linux-gnu-g++"
+  artifacts:
+    name: "InfluxAdmin-386-$CI_COMMIT_SHORT_SHA"
+    paths:
+      - src-tauri/target/i686-unknown-linux-gnu/release/bundle/deb/*.deb
+    expire_in: 30 days
+    when: on_success
+
 publish_release:
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
@@ -179,6 +297,17 @@ publish_release:
     - job: build_linux
       artifacts: true
     - job: build_windows
+      artifacts: true
+      optional: true
+    # Cross builds are experimental: do not block a release if a runner or a
+    # cross toolchain is unavailable.
+    - job: build_linux_arm64
+      artifacts: true
+      optional: true
+    - job: build_linux_arm32
+      artifacts: true
+      optional: true
+    - job: build_linux_386
       artifacts: true
       optional: true
   rules:
@@ -200,6 +329,9 @@ publish_release:
     paths:
       - InfluxAdmin-Web.zip
       - src-tauri/target/release/bundle/**
+      - src-tauri/target/aarch64-unknown-linux-gnu/release/bundle/deb/*.deb
+      - src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/deb/*.deb
+      - src-tauri/target/i686-unknown-linux-gnu/release/bundle/deb/*.deb
     expire_in: 90 days
     when: on_success
 

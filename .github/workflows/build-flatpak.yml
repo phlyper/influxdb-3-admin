@@ -1,0 +1,102 @@
+name: Build Flatpak
+
+# Experimental: builds the Tauri binary on the host, then packages it with
+# flatpak-builder. See flatpak/README.md for the current limitations.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      # - master
+      # - develop
+
+permissions:
+  contents: read
+
+jobs:
+  flatpak:
+    name: Flatpak (x86_64)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: flatpak-host-binary
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libwebkit2gtk-4.1-dev \
+            patchelf \
+            pkg-config \
+            libxdo-dev \
+            flatpak \
+            flatpak-builder
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Build frontend and Tauri binary
+        run: |
+          npm run build
+          cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Prepare Flatpak staging directory
+        run: |
+          mkdir -p flatpak/staging
+          cp src-tauri/target/release/influxadmin flatpak/staging/
+          cp flatpak/io.influxadmin.desktop.desktop flatpak/staging/
+          cp flatpak/io.influxadmin.desktop.metainfo.xml flatpak/staging/
+          cp src-tauri/icons/128x128.png flatpak/staging/influxadmin.png
+
+      - name: Install GNOME runtime and SDK
+        run: |
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y flathub org.gnome.Platform//51 org.gnome.Sdk//51
+
+      - name: Build Flatpak
+        run: |
+          flatpak-builder \
+            --repo=flatpak/repo \
+            --force-clean \
+            flatpak/build \
+            flatpak/io.influxadmin.desktop.yml
+
+      - name: Create single-file bundle
+        run: |
+          flatpak build-bundle \
+            flatpak/repo \
+            flatpak/io.influxadmin.desktop.flatpak \
+            io.influxadmin.desktop \
+            stable
+
+      - name: Upload Flatpak bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: InfluxAdmin-Linux-Flatpak
+          path: flatpak/io.influxadmin.desktop.flatpak
+          if-no-files-found: error
+          retention-days: 30

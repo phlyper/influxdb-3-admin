@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=InfluxAdmin
+GenericName=InfluxDB 3 Core Administration
+Comment=Administration tool for InfluxDB 3 Core
+Exec=influxadmin
+Icon=io.influxadmin.desktop
+Terminal=false
+Categories=Development;Database;
+Keywords=InfluxDB;Database;SQL;
+StartupNotify=true

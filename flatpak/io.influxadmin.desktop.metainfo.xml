@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.influxadmin.desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>InfluxAdmin</name>
+  <summary>Administration tool for InfluxDB 3 Core</summary>
+
+  <description>
+    <p>
+      InfluxAdmin is a desktop administration application for InfluxDB 3 Core,
+      inspired by pgAdmin, DBeaver and DataGrip.
+    </p>
+    <p>
+      It supports multiple servers, direct or SSH-tunneled connections, a database
+      explorer, a SQL workbench with autocomplete, exports (CSV, TSV, JSON, JSONL
+      and SQL), and server monitoring.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">io.influxadmin.desktop.desktop</launchable>
+
+  <url type="homepage">https://github.com/phlyper/influxdb-3-admin</url>
+  <developer id="io.influxadmin">
+    <name>phlyper</name>
+  </developer>
+
+  <provides>
+    <binary>influxadmin</binary>
+  </provides>
+
+  <releases>
+    <release version="0.8.0" date="2026-12-03">
+      <description>
+        <p>Table and query result exports with configurable formats and SQL dialects.</p>
+      </description>
+    </release>
+  </releases>
+
+  <content_rating type="oars-1.1" />
+</component>

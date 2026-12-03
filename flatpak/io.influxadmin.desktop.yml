@@ -1,0 +1,48 @@
+# Experimental Flatpak recipe for InfluxAdmin.
+#
+# This manifest installs a host-built Tauri binary. It does NOT compile the
+# project inside the Flatpak SDK (no vendored npm/cargo sources yet), so it is
+# suitable for local/GitHub artifact builds, not yet for a Flathub submission.
+#
+# Known limitation: the SSH tunnel feature calls the system `ssh` binary,
+# which is not visible inside the Flatpak sandbox. See flatpak/README.md.
+id: io.influxadmin.desktop
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: influxadmin
+default-branch: stable
+
+finish-args:
+  # InfluxDB HTTP/HTTPS access
+  - --share=network
+  # GUI (WebKitGTK / GTK 3)
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  # Native file chooser used by the export dialog
+  - --filesystem=home
+  # Secret Service (system keyring for tokens and SSH passwords)
+  - --socket=dbus-session-bus
+  - --talk-name=org.freedesktop.secrets
+  # SSH agent and user keys. The ssh binary itself is still missing: see README.
+  - --socket=ssh-auth
+  - --filesystem=~/.ssh:ro
+
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/man
+
+modules:
+  - name: influxadmin
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 influxadmin /app/bin/influxadmin
+      - install -Dm644 io.influxadmin.desktop.desktop /app/share/applications/io.influxadmin.desktop.desktop
+      - install -Dm644 io.influxadmin.desktop.metainfo.xml /app/share/metainfo/io.influxadmin.desktop.metainfo.xml
+      - install -Dm644 influxadmin.png /app/share/icons/hicolor/128x128/apps/io.influxadmin.desktop.png
+    sources:
+      - type: dir
+        path: staging
