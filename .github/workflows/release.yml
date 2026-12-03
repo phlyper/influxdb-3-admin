@@ -113,12 +113,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  arm:
+    name: Build ARM packages
+    uses: ./.github/workflows/build-arm.yml
+
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-26.04
 
     needs:
       - desktop
+      - arm
       - web
 
     steps:
@@ -130,8 +135,8 @@ jobs:
           merge-multiple: true
 
       - name: List release files
+        # find release-assets -type f
         run: |
-          find release-assets -type f
           find src-tauri/target/release/bundle -type f
 
       - name: Publish Release

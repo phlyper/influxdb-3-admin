@@ -1,0 +1,191 @@
+name: Build ARM
+
+# Native ARM64 builds (Linux and Windows) plus a cross-compiled Linux ARM32
+# (armv7 / armhf) build. AppImage is not available on ARM, so Linux artifacts
+# are DEB/RPM packages only.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches:
+      - main
+      - master
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  linux-arm64:
+    name: Linux ARM64
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: linux-arm64
+
+      - name: Install Linux ARM64 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libwebkit2gtk-4.1-dev \
+            patchelf \
+            pkg-config \
+            libxdo-dev
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Build DEB and RPM
+        run: npx tauri build --bundles deb,rpm
+
+      - name: Upload DEB
+        uses: actions/upload-artifact@v6
+        with:
+          name: InfluxAdmin-Linux-ARM64-DEB
+          path: src-tauri/target/release/bundle/deb/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload RPM
+        uses: actions/upload-artifact@v6
+        with:
+          name: InfluxAdmin-Linux-ARM64-RPM
+          path: src-tauri/target/release/bundle/rpm/*.rpm
+          if-no-files-found: error
+          retention-days: 30
+
+  linux-arm32:
+    name: Linux ARM32 (armv7 cross-compile)
+    runs-on: ubuntu-24.04-arm
+
+    env:
+      PKG_CONFIG_ALLOW_CROSS: "1"
+      PKG_CONFIG_PATH: /usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
+      CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER: arm-linux-gnueabihf-gcc
+      CC: arm-linux-gnueabihf-gcc
+      CXX: arm-linux-gnueabihf-g++
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust and armv7 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-gnueabihf
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: linux-armv7
+
+      - name: Install ARM32 cross toolchain and armhf libraries
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            wget \
+            file \
+            pkg-config \
+            gcc-arm-linux-gnueabihf \
+            g++-arm-linux-gnueabihf \
+            libssl-dev:armhf \
+            libwebkit2gtk-4.1-dev:armhf \
+            libayatana-appindicator3-dev:armhf \
+            librsvg2-dev:armhf \
+            patchelf
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Build DEB
+        run: npx tauri build --target armv7-unknown-linux-gnueabihf --bundles deb
+
+      - name: Upload DEB
+        uses: actions/upload-artifact@v6
+        with:
+          name: InfluxAdmin-Linux-ARM32-DEB
+          path: src-tauri/target/armv7-unknown-linux-gnueabihf/release/bundle/deb/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-arm64:
+    name: Windows ARM64
+    runs-on: windows-11-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: windows-arm64
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      # MSI is skipped: the WiX toolchain on the ARM64 runner does not emit
+      # arm64 installers reliably. The NSIS setup.exe is the ARM64 artifact.
+      - name: Build NSIS installer
+        run: npx tauri build --bundles nsis
+
+      # Distinct file name so the ARM64 installer cannot overwrite the x64
+      # one when all artifacts are merged into the release directory.
+      - name: Rename ARM64 installer
+        shell: pwsh
+        run: |
+          Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | ForEach-Object {
+            Rename-Item -Path $_.FullName -NewName ($_.BaseName + "-arm64" + $_.Extension)
+          }
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v6
+        with:
+          name: InfluxAdmin-Windows-ARM64-EXE
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 30

@@ -8,6 +8,9 @@
     "build": "tsc && vite build",
     "build:dev": "tsc && vite build --mode development",
     "build:prod": "tsc && vite build --mode production",
+    "build-arm64": "tauri build --target aarch64-pc-windows-msvc",
+    "build-x64": "tauri build --target x86_64-pc-windows-msvc",
+    "build-x86": "tauri build --target i686-pc-windows-msvc",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "test": "vitest run"

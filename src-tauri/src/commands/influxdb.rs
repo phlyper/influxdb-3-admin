@@ -314,6 +314,12 @@ pub async fn export_table(
     sql_table: String,
     column_types: Vec<String>,
     sql_key_column: Option<String>,
+    server_url: String,
+    product_name: String,
+    version: String,
+    revision: String,
+    sql_filter: Option<String>,
+    sql_limit: Option<usize>,
     path: String,
 ) -> Result<ExportResult, String> {
     if database.trim().is_empty() {
@@ -339,7 +345,7 @@ pub async fn export_table(
     let sql = build_select_sql(&options)?;
 
     let client = InfluxClient::new(url, token);
-    let rows = client.query_rows(database, sql).await?;
+    let rows = client.query_rows(database.clone(), sql).await?;
     let content = serialize_rows(
         &rows,
         &options.columns,
@@ -353,6 +359,13 @@ pub async fn export_table(
             table: sql_table,
             column_types,
             key_column: sql_key_column,
+            server_url,
+            product_name,
+            version,
+            revision,
+            database,
+            filter: sql_filter,
+            limit: sql_limit,
         },
     )?;
 
@@ -365,6 +378,7 @@ pub async fn export_table(
 pub async fn export_rows(
     rows: Vec<Value>,
     columns: Vec<String>,
+    database: String,
     format: String,
     include_header: bool,
     csv_delimiter: String,
@@ -374,6 +388,12 @@ pub async fn export_rows(
     sql_table: String,
     column_types: Vec<String>,
     sql_key_column: Option<String>,
+    server_url: String,
+    product_name: String,
+    version: String,
+    revision: String,
+    sql_filter: Option<String>,
+    sql_limit: Option<usize>,
     path: String,
 ) -> Result<ExportResult, String> {
     if path.trim().is_empty() {
@@ -398,6 +418,13 @@ pub async fn export_rows(
             table: sql_table,
             column_types,
             key_column: sql_key_column,
+            server_url,
+            product_name,
+            version,
+            revision,
+            database,
+            filter: sql_filter,
+            limit: sql_limit,
         },
     )?;
 
